@@ -1,0 +1,75 @@
+# ============================================
+# BidFusion AI — .gitignore
+# ============================================
+
+# --- Secrets & Environment ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+credentials*
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.whl
+
+# --- Node ---
+node_modules/
+.next/
+out/
+.turbo/
+
+# --- Docker volumes (local data) ---
+docker-data/
+
+# --- IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+~$*
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Test ---
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+
+# --- Downloaded/crawled PDFs (can be re-downloaded) ---
+backend/data_demo/tenders/pdfs/HSMT_Vista_Internet_CNTT.pdf
+backend/data_demo/tenders/pdfs/HSMT_HaiQuan_CNTT.pdf
+backend/data_demo/tenders/pdfs/HSMT_KhiTuong_ATTT.pdf
+backend/data_demo/tenders/pdfs/HSMT_NPT_Template.pdf
+backend/data_demo/tenders/pdfs/HSMT_BVPhoi_ThietBi_CNTT.pdf
+
+# --- Generated PDFs (can be regenerated with generate_pdfs.py) ---
+backend/data_demo/tenders/pdfs/HSMT_IB24*.pdf
+backend/data_demo/company/pdfs/
+
+# --- VNPT API credentials & docs (not for public) ---
+api_mau/
+
+# --- Temp/cache ---
+/tmp/
+*.log
+.cache/
+
+# --- Accounts with passwords ---
+ACCOUNTS.md
+
+# --- Claude/AI ---
+.claude/

@@ -1,0 +1,92 @@
+{
+  "analysis_summary": "Phân tích sơ bộ 5 gói thầu vs năng lực VNPT-IT",
+  "results": [
+    {
+      "tender_id": "GT-001",
+      "tender_name": "Mạng LAN — Tổng cục Thuế (18.5 tỷ)",
+      "overall_assessment": "THAM GIA",
+      "confidence": "high",
+      "mandatory_check": {
+        "MT-001_similar_contract": {"status": "ĐẠT", "evidence": ["HD-001 (22.5 tỷ — Tổng cục Hải quan)", "HD-005 (19.8 tỷ — Bộ Y tế)"], "note": "2 HĐ tương tự đều > 10 tỷ, đúng lĩnh vực mạng LAN"},
+        "MT-002_personnel_CCNP": {"status": "ĐẠT", "evidence": ["NS-002 (CCIE + CCNP)", "NS-003 (CCNP Enterprise + Security)", "NS-009 (CCNP Security)"], "note": "3 kỹ sư CCNP+ còn hiệu lực"},
+        "MT-003_ISO_9001": {"status": "ĐẠT", "evidence": ["CERT-001"], "note": "ISO 9001:2015 hiệu lực đến 2028"},
+        "MT-004_financial": {"status": "ĐẠT", "evidence": ["BCTC 2025: vốn CSH 580 tỷ >> 5 tỷ yêu cầu"]},
+        "MT-005_cisco_partner": {"status": "ĐẠT", "evidence": ["CERT-004: Cisco Gold Partner"]}
+      },
+      "estimated_technical_score": "82-88/100",
+      "competitive_advantage": "HĐ Tổng cục Hải quan (cùng Bộ Tài chính) rất phù hợp. Cisco Gold Partner. Đội ngũ CCIE + CCNP mạnh.",
+      "risk": "Cạnh tranh giá với FPT IS, CMC."
+    },
+    {
+      "tender_id": "GT-002",
+      "tender_name": "Data Center — Bệnh viện Bạch Mai (32 tỷ)",
+      "overall_assessment": "THAM GIA",
+      "confidence": "high",
+      "mandatory_check": {
+        "MT-001_similar_contract": {"status": "ĐẠT", "evidence": ["HD-002 (35 tỷ — VNPT Hà Nội Data Center)"], "note": "1 HĐ > 15 tỷ. Cần kiểm tra: HSMT yêu cầu 2 HĐ nhưng mới có 1 HĐ DC. HĐ-005 (19.8 tỷ — bệnh viện) có thể bổ sung nhưng phạm vi khác."},
+        "MT-002_personnel_VCP": {"status": "ĐẠT", "evidence": ["NS-006 (VCP-DCV)", "NS-007 (VCP-DCV)"], "note": "2 kỹ sư VCP"},
+        "MT-003_ISO": {"status": "ĐẠT", "evidence": ["CERT-001 (ISO 9001)", "CERT-002 (ISO 27001)"]},
+        "MT-004_financial": {"status": "ĐẠT", "evidence": ["Vốn CSH 580 tỷ >> 10 tỷ"]}
+      },
+      "estimated_technical_score": "75-82/100",
+      "competitive_advantage": "Kinh nghiệm DC VNPT Hà Nội (35 tỷ). Dell Titanium Partner + VMware Principal Partner.",
+      "risk": "Chỉ có 1 HĐ DC tương tự (yêu cầu 2). Cần đánh giá lại hoặc ghép HĐ bổ sung. Ambiguity: 'giá trị HĐ' là toàn bộ hay phần DC?",
+      "ambiguity_flags": ["HĐ-005 (19.8 tỷ, bệnh viện) có phạm vi 'mạng LAN' không phải 'Data Center' — cần xác minh với bên mời thầu liệu có được tính là HĐ tương tự không"]
+    },
+    {
+      "tender_id": "GT-003",
+      "tender_name": "Camera AI — Sở GTVT TP.HCM (8.5 tỷ)",
+      "overall_assessment": "TIẾP TỤC CÓ ĐIỀU KIỆN",
+      "confidence": "medium",
+      "mandatory_check": {
+        "MT-001_similar_contract": {"status": "ĐẠT", "evidence": ["HD-006 (7.2 tỷ — Cảng Hải Phòng)"], "note": "1 HĐ camera AI 7.2 tỷ > 5 tỷ yêu cầu"},
+        "MT-002_personnel_AI": {"status": "ĐẠT", "evidence": ["NS-008 (TensorFlow + AWS ML)"], "note": "Đủ 2 kỹ sư? Chỉ có 1 KS AI chuyên sâu. Cần bổ sung 1 KS."}
+      },
+      "estimated_technical_score": "65-72/100",
+      "competitive_advantage": "Kinh nghiệm camera AI thực tế (Cảng Hải Phòng). VNPT Technology sản xuất camera.",
+      "risk": "Lĩnh vực giao thông khác cảng biển. Chỉ 1 KS AI — yếu hơn đối thủ chuyên camera giao thông. Gói giá thấp nhất → cạnh tranh giá gay gắt.",
+      "recommendation": "Cân nhắc: biên lợi nhuận thấp do đấu giá thấp nhất, và chưa có kinh nghiệm camera giao thông cụ thể."
+    },
+    {
+      "tender_id": "GT-004",
+      "tender_name": "WAN + Bảo mật — VDB 28 chi nhánh (45 tỷ)",
+      "overall_assessment": "THAM GIA",
+      "confidence": "very_high",
+      "mandatory_check": {
+        "MT-001_similar_contract": {"status": "CHƯA ĐỦ CĂN CỨ", "evidence": ["HD-003 (48 tỷ — Agribank 32 CN)"], "note": "Chỉ có 1 HĐ WAN/SD-WAN > 15 tỷ cho tổ chức > 20 CN. Yêu cầu 3 HĐ. KHÔNG ĐẠT nếu không tìm thêm bằng chứng."},
+        "MT-002_personnel": {"status": "ĐẠT", "evidence": ["NS-002 (CCIE), NS-003 (CCNP Security), NS-005 (CISSP + NSE7), NS-009 (CCNP Security + NSE7)", "NS-004 (CCNP)"], "note": "5 KS có CCNP Security / NSE 7"},
+        "MT-003_ISO": {"status": "ĐẠT", "evidence": ["CERT-002 (ISO 27001)", "CERT-003 (ISO 20000-1)"]},
+        "MT-004_financial": {"status": "ĐẠT", "evidence": ["Vốn CSH 580 tỷ >> 20 tỷ"]},
+        "MT-005_partnership": {"status": "ĐẠT", "evidence": ["CERT-004 (Cisco Gold)", "CERT-005 (Fortinet Expert)"]}
+      },
+      "estimated_technical_score": null,
+      "competitive_advantage": "HĐ Agribank 48 tỷ (32 CN) rất tương tự. Cisco Gold + Fortinet Expert. Đội bảo mật CISSP + NSE7 mạnh.",
+      "risk": "CRITICAL: Yêu cầu 3 HĐ tương tự nhưng chỉ chứng minh được 1. Cần rà soát thêm HĐ WAN/SD-WAN khác hoặc HĐ từ VNPT Group.",
+      "action_required": "Tìm thêm 2 HĐ WAN/SD-WAN quy mô > 20 chi nhánh, > 15 tỷ. Kiểm tra HĐ trong hệ thống VNPT Group (VNPT Net, VNPT VinaPhone)."
+    },
+    {
+      "tender_id": "GT-005",
+      "tender_name": "Mạng Wi-Fi + LAN — ĐHQG Hà Nội Hòa Lạc (12.8 tỷ)",
+      "overall_assessment": "THAM GIA",
+      "confidence": "very_high",
+      "mandatory_check": {
+        "MT-001_similar_contract": {"status": "ĐẠT", "evidence": ["HD-004 (15.2 tỷ — ĐH Bách khoa)", "HD-005 (19.8 tỷ — 15 bệnh viện)"], "note": "2 HĐ > 8 tỷ, trong đó HD-004 đúng đối tượng đại học, >100 AP"},
+        "MT-002_personnel": {"status": "ĐẠT", "evidence": ["NS-004 (ACMP + CCNP)", "NS-003 (CCNP Enterprise)"], "note": "2 KS có ACMP/CCNP Enterprise"},
+        "MT-003_ISO": {"status": "ĐẠT", "evidence": ["CERT-001 (ISO 9001)"]},
+        "MT-004_financial": {"status": "ĐẠT", "evidence": ["Vốn CSH 580 tỷ >> 5 tỷ"]}
+      },
+      "estimated_technical_score": "85-92/100",
+      "competitive_advantage": "HĐ ĐH Bách khoa (15.2 tỷ, 180 AP) gần như y hệt. HPE Aruba Platinum Partner. Trụ sở tại Hòa Lạc — cùng khu vực dự án!",
+      "risk": "Thấp. Gói này rất phù hợp năng lực.",
+      "recommendation": "Ưu tiên cao. Lợi thế cạnh tranh rõ ràng."
+    }
+  ],
+  "portfolio_recommendation": {
+    "must_bid": ["GT-001", "GT-005"],
+    "should_bid": ["GT-002"],
+    "conditional": ["GT-004"],
+    "consider_skip": ["GT-003"],
+    "reasoning": "GT-001 và GT-005 đáp ứng đầy đủ, lợi thế cạnh tranh rõ. GT-002 mạnh nhưng cần xác minh HĐ tương tự thứ 2. GT-004 giá trị cao nhất (45 tỷ) nhưng thiếu 2/3 HĐ tương tự — rủi ro bị loại. GT-003 biên lợi nhuận thấp, năng lực camera giao thông chưa đủ mạnh.",
+    "resource_note": "Nếu tham gia cả 4 gói (trừ GT-003), cần 8-10 KS triển khai đồng thời. Hiện có 10 nhân sự, đủ nhưng sát. Cân nhắc thuê thêm 2 KS hợp đồng."
+  }
+}

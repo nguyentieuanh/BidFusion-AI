@@ -1,0 +1,42 @@
+[
+  {
+    "id": "DT-001",
+    "partner_name": "Cisco Systems Vietnam",
+    "relationship": "Đối tác chiến lược",
+    "capability": "Thiết bị mạng Enterprise (Switch, Router, Wireless, Firewall), SD-WAN, DNA Center",
+    "cooperation_since": "2015",
+    "cooperation_history": "Đã phối hợp triển khai trên 50 dự án mạng LAN/WAN cho cơ quan nhà nước và doanh nghiệp"
+  },
+  {
+    "id": "DT-002",
+    "partner_name": "Fortinet Vietnam",
+    "relationship": "Đối tác chiến lược",
+    "capability": "Giải pháp bảo mật mạng (FortiGate, FortiAnalyzer, FortiManager), SD-WAN Security",
+    "cooperation_since": "2018",
+    "cooperation_history": "Triển khai hệ thống bảo mật cho 15+ tổ chức tài chính, ngân hàng"
+  },
+  {
+    "id": "DT-003",
+    "partner_name": "Dell Technologies Vietnam",
+    "relationship": "Đối tác chiến lược",
+    "capability": "Máy chủ (PowerEdge), lưu trữ (PowerStore, PowerScale), sao lưu (Data Domain)",
+    "cooperation_since": "2016",
+    "cooperation_history": "Triển khai 20+ Data Center, hệ thống máy chủ cho doanh nghiệp và cơ quan nhà nước"
+  },
+  {
+    "id": "DT-004",
+    "partner_name": "HPE Aruba Networking",
+    "relationship": "Đối tác bạch kim",
+    "capability": "Giải pháp Wireless Enterprise, Switch Campus, Network Management (Aruba Central)",
+    "cooperation_since": "2020",
+    "cooperation_history": "Triển khai hệ thống Wi-Fi cho 10+ trường đại học, bệnh viện, trung tâm hội nghị"
+  },
+  {
+    "id": "DT-005",
+    "partner_name": "Palo Alto Networks",
+    "relationship": "Đối tác ủy quyền",
+    "capability": "Next-Gen Firewall, Prisma Cloud, Cortex XSOAR",
+    "cooperation_since": "2021",
+    "cooperation_history": "Triển khai Firewall NGFW cho 8+ cơ quan nhà nước và tổ chức tài chính"
+  }
+]

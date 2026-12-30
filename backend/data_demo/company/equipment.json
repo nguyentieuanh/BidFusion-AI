@@ -1,0 +1,37 @@
+[
+  {
+    "id": "TB-001",
+    "type": "Thiết bị đo kiểm mạng Fluke Networks DTX-1800",
+    "quantity": 5,
+    "status": "Đang hoạt động",
+    "description": "Đo kiểm cáp mạng CAT5e/CAT6/CAT6A, chứng nhận kết quả theo chuẩn TIA/EIA"
+  },
+  {
+    "id": "TB-002",
+    "type": "Thiết bị phân tích mạng NETSCOUT AirCheck G3",
+    "quantity": 3,
+    "status": "Đang hoạt động",
+    "description": "Phân tích và khắc phục sự cố mạng Wi-Fi, kiểm tra coverage, interference"
+  },
+  {
+    "id": "TB-003",
+    "type": "Máy hàn cáp quang Fujikura FSM-90S",
+    "quantity": 4,
+    "status": "Đang hoạt động",
+    "description": "Hàn nối sợi quang single-mode và multi-mode, suy hao < 0.02dB"
+  },
+  {
+    "id": "TB-004",
+    "type": "Máy đo OTDR Yokogawa AQ7280",
+    "quantity": 3,
+    "status": "Đang hoạt động",
+    "description": "Đo kiểm tuyến cáp quang, phát hiện điểm đứt, suy hao, phản xạ"
+  },
+  {
+    "id": "TB-005",
+    "type": "Xe chuyên dụng triển khai (Ford Transit)",
+    "quantity": 6,
+    "status": "Đang hoạt động",
+    "description": "Xe chở thiết bị và nhân sự triển khai dự án tại các tỉnh"
+  }
+]

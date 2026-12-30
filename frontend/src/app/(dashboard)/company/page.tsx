@@ -1,0 +1,436 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+import apiClient from "@/lib/api-client";
+import {
+  Building2,
+  FileText,
+  Users,
+  DollarSign,
+  Award,
+  Handshake,
+  Wrench,
+  Loader2,
+} from "lucide-react";
+
+interface CompanyCapability {
+  company: {
+    id: string;
+    name: string;
+    short_name: string | null;
+    tax_code: string | null;
+    address: string | null;
+    representative: string | null;
+    representative_title: string | null;
+    charter_capital: number | null;
+    industry: string[] | null;
+    parent_company: string | null;
+    website: string | null;
+  };
+  contracts: Array<{
+    id: string;
+    contract_name: string;
+    contract_number: string | null;
+    client_name: string | null;
+    contract_value: number | null;
+    signed_date: string | null;
+    completion_date: string | null;
+    status: string | null;
+  }>;
+  personnel: Array<{
+    id: string;
+    full_name: string;
+    position: string | null;
+    certifications: string[] | null;
+    years_experience: number | null;
+    education: string | null;
+    availability: string | null;
+  }>;
+  financials: Array<{
+    id: string;
+    year: number;
+    revenue: number | null;
+    equity: number | null;
+    total_assets: number | null;
+    audited: boolean | null;
+    auditor: string | null;
+  }>;
+  certifications: Array<{
+    id: string;
+    cert_name: string;
+    issuer: string | null;
+    expiry_date: string | null;
+    scope: string | null;
+    status: string | null;
+  }>;
+  partners: Array<{
+    id: string;
+    partner_name: string;
+    partnership_type: string | null;
+    capability: string | null;
+    cooperation_since: string | null;
+  }>;
+  equipment: Array<{
+    id: string;
+    equipment_name: string;
+    quantity: number | null;
+    status_label: string | null;
+    description: string | null;
+  }>;
+}
+
+function fmt(val: number | null): string {
+  if (!val) return "\u2014";
+  if (val >= 1e12) return `${(val / 1e12).toFixed(1)} nghìn tỷ`;
+  if (val >= 1e9) return `${(val / 1e9).toFixed(1)} tỷ`;
+  if (val >= 1e6) return `${(val / 1e6).toFixed(0)} triệu`;
+  return val.toLocaleString("vi-VN");
+}
+
+function statusTag(status: string | null, type: "good" | "warn" | "neutral" = "good") {
+  const cls = {
+    good: "bg-[var(--bf-g2)] text-[var(--bf-gd)]",
+    warn: "bg-[var(--bf-ambg)] text-[var(--bf-amt)]",
+    neutral: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]",
+  }[type];
+  return (
+    <span className={`inline-flex items-center text-[12.5px] font-bold rounded-full px-[11px] py-[3px] whitespace-nowrap ${cls}`}>
+      {status || "\u2014"}
+    </span>
+  );
+}
+
+const tabs = [
+  { key: "contracts", label: "HĐ tương tự", icon: <FileText className="size-3.5" /> },
+  { key: "personnel", label: "Nhân sự", icon: <Users className="size-3.5" /> },
+  { key: "financials", label: "Tài chính", icon: <DollarSign className="size-3.5" /> },
+  { key: "certifications", label: "Chứng chỉ", icon: <Award className="size-3.5" /> },
+  { key: "partners", label: "Đối tác", icon: <Handshake className="size-3.5" /> },
+  { key: "equipment", label: "Thiết bị", icon: <Wrench className="size-3.5" /> },
+];
+
+export default function CompanyPage() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState("contracts");
+
+  const companiesQuery = useQuery<Array<{ id: string }>>({
+    queryKey: ["companies"],
+    queryFn: async () => (await apiClient.get("/companies")).data,
+  });
+
+  const companyId = companiesQuery.data?.[0]?.id;
+
+  const capQuery = useQuery<CompanyCapability>({
+    queryKey: ["company-capabilities", companyId],
+    queryFn: async () => (await apiClient.get(`/companies/${companyId}/capabilities`)).data,
+    enabled: !!companyId,
+  });
+
+  if (companiesQuery.isLoading || capQuery.isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-6 animate-spin text-[var(--bf-ink3)]" />
+      </div>
+    );
+  }
+
+  if (!capQuery.data) {
+    return (
+      <div className="text-center py-[44px] px-5">
+        <div className="bf-orb mx-auto mb-4" />
+        <h2 className="text-[17px] font-bold tracking-[-0.015em] mb-[6px]">Chưa có hồ sơ năng lực</h2>
+        <p className="text-[var(--bf-ink2)] max-w-[46ch] mx-auto mb-[18px]">Vui lòng liên hệ quản trị viên.</p>
+      </div>
+    );
+  }
+
+  const { company, contracts, personnel, financials, certifications, partners, equipment } = capQuery.data;
+
+  return (
+    <div className="flex flex-col gap-[14px]">
+      {/* Company header card */}
+      <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
+        <div className="flex items-start gap-4">
+          <div className="w-14 h-14 rounded-[16px] bg-[var(--bf-g2)] grid place-items-center flex-shrink-0">
+            <Building2 className="size-7 text-[var(--bf-g)]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-[20px] font-bold tracking-[-0.02em]">{company.name}</h1>
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              {company.short_name && (
+                <span className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-n1)] text-[var(--bf-n1t)]">
+                  {company.short_name}
+                </span>
+              )}
+              {company.tax_code && (
+                <span className="text-[12.5px] font-medium text-[var(--bf-ink3)]">MST: {company.tax_code}</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-5 pt-5 border-t border-[var(--bf-line)]">
+          <div>
+            <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Người đại diện</p>
+            <p className="font-semibold mt-1">{company.representative || "\u2014"}</p>
+            <p className="text-[12.5px] text-[var(--bf-ink3)] font-medium">{company.representative_title || ""}</p>
+          </div>
+          <div>
+            <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Vốn điều lệ</p>
+            <p className="font-semibold mt-1">{fmt(company.charter_capital)}</p>
+          </div>
+          <div>
+            <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Công ty mẹ</p>
+            <p className="font-semibold mt-1">{company.parent_company || "\u2014"}</p>
+          </div>
+          <div>
+            <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Lĩnh vực</p>
+            <div className="flex flex-wrap gap-1 mt-1">
+              {(company.industry || []).map((i) => (
+                <span key={i} className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-g2)] text-[var(--bf-gd)]">
+                  {i}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Capability tabs */}
+      <div className="inline-flex gap-[3px] bg-[var(--bf-card)] rounded-full p-1 max-w-full overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+        {tabs.map((tab) => {
+          const count = {
+            contracts: contracts.length,
+            personnel: personnel.length,
+            financials: financials.length,
+            certifications: certifications.length,
+            partners: partners.length,
+            equipment: equipment.length,
+          }[tab.key] || 0;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-semibold text-[13px] transition-all duration-200 flex items-center gap-1.5 ${
+                activeTab === tab.key
+                  ? "bg-[var(--bf-g)] text-white"
+                  : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
+              }`}
+            >
+              {tab.icon}
+              {tab.label} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab content */}
+      <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
+        {activeTab === "contracts" && (
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tên hợp đồng</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Khách hàng</th>
+                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Giá trị</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Hoàn thành</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contracts.map((c) => (
+                  <tr key={c.id} className="group">
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors max-w-[300px] truncate">
+                      {c.contract_name}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {c.client_name || "\u2014"}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {fmt(c.contract_value)}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {c.completion_date || "\u2014"}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {statusTag(c.status || "completed", "good")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {activeTab === "personnel" && (
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Họ tên</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Vị trí</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Chứng chỉ</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Kinh nghiệm</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {personnel.map((p) => (
+                  <tr key={p.id} className="group">
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {p.full_name}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {p.position || "\u2014"}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      <div className="flex flex-wrap gap-1">
+                        {(p.certifications || []).map((cert) => (
+                          <span key={cert} className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-vibg)] text-[var(--bf-vit)]">
+                            {cert}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {p.years_experience ? `${p.years_experience} năm` : "\u2014"}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {statusTag(
+                        p.availability === "available" ? "Sẵn sàng" : p.availability || "\u2014",
+                        p.availability === "available" ? "good" : "warn"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {activeTab === "financials" && (
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Năm</th>
+                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Doanh thu</th>
+                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Vốn CSH</th>
+                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tổng tài sản</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Kiểm toán</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Đơn vị</th>
+                </tr>
+              </thead>
+              <tbody>
+                {financials.map((f) => (
+                  <tr key={f.id} className="group">
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {f.year}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.revenue)}</td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.equity)}</td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.total_assets)}</td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {statusTag(f.audited ? "Đã kiểm toán" : "Chưa kiểm toán", f.audited ? "good" : "warn")}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {f.auditor || "\u2014"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {activeTab === "certifications" && (
+          <div className="grid gap-[14px] sm:grid-cols-2">
+            {certifications.map((c) => (
+              <div key={c.id} className="bg-[var(--bf-soft)] rounded-[18px] p-[18px]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-bold text-[14.5px]">{c.cert_name}</span>
+                  {statusTag(
+                    c.status === "valid" ? "Còn hiệu lực" : c.status || "\u2014",
+                    c.status === "valid" ? "good" : "warn"
+                  )}
+                </div>
+                <p className="text-[13px] text-[var(--bf-ink2)] font-medium">Cấp bởi: {c.issuer || "\u2014"}</p>
+                <p className="text-[13px] text-[var(--bf-ink2)] font-medium">Hết hạn: {c.expiry_date || "\u2014"}</p>
+                {c.scope && <p className="text-[12.5px] text-[var(--bf-ink3)] mt-1 font-medium">{c.scope}</p>}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeTab === "partners" && (
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Đối tác</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Loại quan hệ</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Năng lực</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Hợp tác từ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {partners.map((p) => (
+                  <tr key={p.id} className="group">
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {p.partner_name}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {statusTag(p.partnership_type || "\u2014", "neutral")}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] max-w-[300px] truncate group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {p.capability || "\u2014"}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {p.cooperation_since || "\u2014"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {activeTab === "equipment" && (
+          <div className="overflow-x-auto -mx-2">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Thiết bị</th>
+                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Số lượng</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tình trạng</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Mô tả</th>
+                </tr>
+              </thead>
+              <tbody>
+                {equipment.map((e) => (
+                  <tr key={e.id} className="group">
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {e.equipment_name}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {e.quantity || "\u2014"}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {statusTag(e.status_label || "\u2014", "good")}
+                    </td>
+                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] max-w-[300px] truncate rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      {e.description || "\u2014"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

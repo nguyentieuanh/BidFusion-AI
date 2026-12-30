@@ -1,0 +1,80 @@
+[
+  {
+    "id": "HD-001",
+    "contract_name": "Cung cấp, lắp đặt hệ thống mạng LAN và hạ tầng CNTT cho Tổng cục Hải quan",
+    "contract_number": "2023/HĐ-TCHQ-VNPT/045",
+    "client": "Tổng cục Hải quan — Bộ Tài chính",
+    "value": 22500000000,
+    "scope": "Cung cấp, lắp đặt Core Switch Cisco Catalyst 9500, Distribution Switch, Access Switch, Access Point, Firewall Palo Alto, hệ thống quản lý mạng cho trụ sở Tổng cục và 10 Cục Hải quan tỉnh. Bao gồm thiết kế, thi công hạ tầng cáp quang, cấu hình và đào tạo.",
+    "signed_date": "2023-04-15",
+    "completion_date": "2023-10-20",
+    "status": "completed",
+    "acceptance_note": "Biên bản nghiệm thu số 128/BANT-TCHQ ngày 20/10/2023",
+    "relevant_keywords": ["mạng LAN", "switch Cisco", "firewall", "cáp quang", "CNTT"]
+  },
+  {
+    "id": "HD-002",
+    "contract_name": "Xây dựng Data Center và hệ thống máy chủ cho VNPT Hà Nội",
+    "contract_number": "2022/HĐ-VNPTHN/DC-078",
+    "client": "VNPT Hà Nội",
+    "value": 35000000000,
+    "scope": "Thiết kế, thi công Data Center Tier 3 diện tích 200m2 bao gồm: hệ thống máy chủ Dell PowerEdge, lưu trữ SAN Dell PowerStore, ảo hóa VMware vSphere, hệ thống sao lưu, UPS 120kVA, làm mát chính xác Emerson, hệ thống DCIM giám sát toàn diện.",
+    "signed_date": "2022-06-10",
+    "completion_date": "2023-02-28",
+    "status": "completed",
+    "acceptance_note": "Biên bản nghiệm thu số 034/BANT-VNPTHN ngày 28/02/2023",
+    "relevant_keywords": ["data center", "máy chủ", "SAN", "VMware", "UPS"]
+  },
+  {
+    "id": "HD-003",
+    "contract_name": "Nâng cấp hệ thống mạng WAN và bảo mật cho 32 chi nhánh Agribank",
+    "contract_number": "2023/HĐ-AGRI/WAN-112",
+    "client": "Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam (Agribank)",
+    "value": 48000000000,
+    "scope": "Cung cấp, lắp đặt router Cisco ISR 4451-X, SD-WAN Cisco vManage, firewall Fortinet FortiGate cho 32 chi nhánh và hội sở. Triển khai hệ thống SOC với SIEM Splunk, dịch vụ giám sát 24/7 và bảo trì 36 tháng.",
+    "signed_date": "2023-08-01",
+    "completion_date": "2024-06-30",
+    "status": "completed",
+    "acceptance_note": "Biên bản nghiệm thu số 456/BANT-AGRI ngày 30/06/2024",
+    "relevant_keywords": ["WAN", "SD-WAN", "bảo mật", "ngân hàng", "SOC", "Fortinet"]
+  },
+  {
+    "id": "HD-004",
+    "contract_name": "Triển khai hệ thống mạng Wi-Fi và LAN cho ĐH Bách khoa Hà Nội — Cơ sở mới",
+    "contract_number": "2024/HĐ-DHBK/NET-023",
+    "client": "Trường Đại học Bách khoa Hà Nội",
+    "value": 15200000000,
+    "scope": "Cung cấp, lắp đặt hệ thống mạng LAN và Wi-Fi cho 8 tòa nhà tại cơ sở mới bao gồm: 180 Access Point HPE Aruba AP-635, Core Switch Aruba 6410, Access Switch Aruba 6300M, Wireless Controller, hạ tầng cáp quang backbone 10Gbps.",
+    "signed_date": "2024-02-15",
+    "completion_date": "2024-09-30",
+    "status": "completed",
+    "acceptance_note": "Biên bản nghiệm thu số 089/BANT-DHBK ngày 30/09/2024",
+    "relevant_keywords": ["Wi-Fi", "mạng LAN", "đại học", "HPE Aruba", "access point"]
+  },
+  {
+    "id": "HD-005",
+    "contract_name": "Cung cấp thiết bị mạng LAN cho 15 bệnh viện tuyến tỉnh — Dự án Y tế Vùng đồng bằng sông Hồng",
+    "contract_number": "2024/HĐ-BYT/LAN-067",
+    "client": "Ban Quản lý Dự án Y tế — Bộ Y tế",
+    "value": 19800000000,
+    "scope": "Cung cấp, lắp đặt hệ thống mạng LAN cho 15 bệnh viện tuyến tỉnh bao gồm: switch PoE+, access point, firewall, cáp mạng CAT6A. Mỗi bệnh viện có hệ thống switch core, distribution và access layer đầy đủ.",
+    "signed_date": "2024-05-20",
+    "completion_date": "2025-01-15",
+    "status": "completed",
+    "acceptance_note": "Biên bản nghiệm thu số 201/BANT-BYT ngày 15/01/2025",
+    "relevant_keywords": ["mạng LAN", "bệnh viện", "thiết bị mạng", "y tế"]
+  },
+  {
+    "id": "HD-006",
+    "contract_name": "Triển khai hệ thống Camera giám sát thông minh AI tại Cảng Hải Phòng",
+    "contract_number": "2024/HĐ-CHP/CAM-034",
+    "client": "Công ty CP Cảng Hải Phòng",
+    "value": 7200000000,
+    "scope": "Cung cấp, lắp đặt 80 camera AI nhận dạng container, biển số xe, giám sát an ninh. Server GPU xử lý AI realtime, phần mềm quản lý trung tâm điều hành, truyền dẫn cáp quang.",
+    "signed_date": "2024-07-10",
+    "completion_date": "2024-12-15",
+    "status": "completed",
+    "acceptance_note": "Biên bản nghiệm thu số 178/BANT-CHP ngày 15/12/2024",
+    "relevant_keywords": ["camera AI", "giám sát", "nhận dạng", "cảng"]
+  }
+]

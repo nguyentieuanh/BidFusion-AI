@@ -1,0 +1,202 @@
+[
+  {
+    "id": "GT-001",
+    "tender_code": "IB2400523001",
+    "tender_name": "Cung cấp, lắp đặt hệ thống mạng LAN và thiết bị CNTT cho Tổng cục Thuế",
+    "procuring_entity": "Tổng cục Thuế — Bộ Tài chính",
+    "procuring_entity_address": "123 Lò Đúc, Hai Bà Trưng, Hà Nội",
+    "estimated_value": 18500000000,
+    "currency": "VND",
+    "procurement_method": "rộng_rãi",
+    "selection_procedure": "1_giai_đoạn_2_túi",
+    "evaluation_method": "kết_hợp",
+    "technical_weight": 70,
+    "price_weight": 30,
+    "submission_deadline": "2027-02-15T09:00:00+07:00",
+    "contract_duration": "120 ngày",
+    "funding_source": "Ngân sách nhà nước",
+    "bid_security_amount": 370000000,
+    "scope_description": "Cung cấp, lắp đặt và cấu hình hệ thống mạng LAN cho 15 phòng ban tại trụ sở Tổng cục Thuế bao gồm: Core Switch, Distribution Switch, Access Switch, Access Point, Firewall, hệ thống quản lý mạng tập trung và đào tạo chuyển giao.",
+    "equipment_list": [
+      {"item": "Core Switch Layer 3 (Cisco Catalyst 9500)", "quantity": 2, "unit": "bộ"},
+      {"item": "Distribution Switch PoE+ (Cisco Catalyst 9300)", "quantity": 8, "unit": "bộ"},
+      {"item": "Access Switch PoE+ 48 port (Cisco Catalyst 9200)", "quantity": 30, "unit": "bộ"},
+      {"item": "Access Point Wi-Fi 6E (Cisco Meraki MR56)", "quantity": 60, "unit": "bộ"},
+      {"item": "Firewall Next-Gen (Palo Alto PA-3260)", "quantity": 2, "unit": "bộ"},
+      {"item": "Hệ thống quản lý mạng Cisco DNA Center", "quantity": 1, "unit": "bộ"},
+      {"item": "Tủ rack 42U + phụ kiện", "quantity": 15, "unit": "bộ"},
+      {"item": "Cáp mạng CAT6A + thi công hạ tầng", "quantity": 1, "unit": "gói"}
+    ],
+    "eligibility_requirements": [
+      "Có đăng ký kinh doanh hợp lệ, ngành nghề phù hợp",
+      "Không đang trong quá trình giải thể hoặc phá sản",
+      "Không bị cấm tham gia đấu thầu"
+    ],
+    "mandatory_technical_requirements": [
+      {"id": "MT-001", "description": "Có ít nhất 02 hợp đồng tương tự về cung cấp, lắp đặt thiết bị mạng LAN có giá trị mỗi hợp đồng từ 10 tỷ đồng trở lên, thực hiện trong vòng 5 năm gần nhất (2022-2027)", "type": "similar_contract", "min_count": 2, "min_value": 10000000000, "time_window_years": 5},
+      {"id": "MT-002", "description": "Có ít nhất 03 kỹ sư mạng có chứng chỉ CCNP trở lên còn hiệu lực, kinh nghiệm từ 3 năm", "type": "personnel", "min_count": 3, "certification": "CCNP", "min_experience_years": 3},
+      {"id": "MT-003", "description": "Có chứng chỉ ISO 9001:2015 còn hiệu lực", "type": "certification", "required": "ISO 9001:2015"},
+      {"id": "MT-004", "description": "Vốn chủ sở hữu tối thiểu 5 tỷ đồng theo BCTC năm gần nhất đã kiểm toán", "type": "financial", "min_equity": 5000000000},
+      {"id": "MT-005", "description": "Là đối tác/đại lý ủy quyền chính hãng của Cisco tại Việt Nam", "type": "partnership", "required": "Cisco Authorized Partner"}
+    ],
+    "scoring_criteria": [
+      {"criterion": "Giải pháp kỹ thuật tổng thể", "max_score": 40, "sub_criteria": [
+        {"name": "Kiến trúc mạng và thiết kế hệ thống", "max_score": 15},
+        {"name": "Phương án triển khai và thi công", "max_score": 15},
+        {"name": "Giải pháp bảo mật và quản lý", "max_score": 10}
+      ]},
+      {"criterion": "Kinh nghiệm triển khai dự án tương tự", "max_score": 25},
+      {"criterion": "Nhân sự chủ chốt", "max_score": 20, "sub_criteria": [
+        {"name": "Chủ nhiệm dự án (PMP/PRINCE2)", "max_score": 8},
+        {"name": "Kỹ sư mạng (CCNP/CCIE)", "max_score": 7},
+        {"name": "Kỹ sư bảo mật (CISSP/CEH)", "max_score": 5}
+      ]},
+      {"criterion": "Chứng chỉ và năng lực tổ chức", "max_score": 15}
+    ],
+    "minimum_technical_score": 70,
+    "warranty_period": "36 tháng",
+    "penalty_clause": "0.1% giá trị HĐ / ngày chậm, tối đa 12%",
+    "payment_terms": "Thanh toán 100% sau nghiệm thu hoàn thành",
+    "performance_security_percent": 10,
+    "status": "open",
+    "tags": ["mạng LAN", "switch", "firewall", "Cisco", "CNTT"]
+  },
+  {
+    "id": "GT-002",
+    "tender_code": "IB2400523002",
+    "tender_name": "Xây dựng hệ thống Data Center và hạ tầng máy chủ cho Bệnh viện Bạch Mai",
+    "procuring_entity": "Bệnh viện Bạch Mai",
+    "procuring_entity_address": "78 Giải Phóng, Đống Đa, Hà Nội",
+    "estimated_value": 32000000000,
+    "currency": "VND",
+    "procurement_method": "rộng_rãi",
+    "selection_procedure": "1_giai_đoạn_2_túi",
+    "evaluation_method": "kết_hợp",
+    "technical_weight": 70,
+    "price_weight": 30,
+    "submission_deadline": "2027-02-28T14:00:00+07:00",
+    "contract_duration": "180 ngày",
+    "funding_source": "Ngân sách nhà nước + ODA",
+    "bid_security_amount": 640000000,
+    "scope_description": "Thiết kế, cung cấp, lắp đặt hệ thống Data Center Tier 3 bao gồm: hệ thống máy chủ, lưu trữ SAN, hạ tầng ảo hóa, hệ thống sao lưu, UPS, hệ thống làm mát chính xác, hệ thống giám sát DCIM và hệ thống mạng nội bộ kết nối tới 25 khoa/phòng.",
+    "equipment_list": [
+      {"item": "Máy chủ Rack Server (Dell PowerEdge R760)", "quantity": 12, "unit": "bộ"},
+      {"item": "Hệ thống lưu trữ SAN (Dell PowerStore 1200T)", "quantity": 2, "unit": "bộ"},
+      {"item": "SAN Switch Fibre Channel 32Gb", "quantity": 4, "unit": "bộ"},
+      {"item": "Hệ thống sao lưu (Dell Data Domain DD3300)", "quantity": 1, "unit": "bộ"},
+      {"item": "UPS 60kVA Online + Battery", "quantity": 2, "unit": "bộ"},
+      {"item": "Hệ thống làm mát chính xác (Precision Cooling)", "quantity": 2, "unit": "bộ"},
+      {"item": "Phần mềm ảo hóa VMware vSphere Enterprise Plus", "quantity": 12, "unit": "license"},
+      {"item": "Hệ thống giám sát DCIM", "quantity": 1, "unit": "bộ"}
+    ],
+    "mandatory_technical_requirements": [
+      {"id": "MT-001", "description": "Có ít nhất 02 hợp đồng xây dựng/nâng cấp Data Center có giá trị từ 15 tỷ đồng trở lên trong 5 năm gần nhất", "type": "similar_contract", "min_count": 2, "min_value": 15000000000, "time_window_years": 5},
+      {"id": "MT-002", "description": "Có ít nhất 02 kỹ sư hệ thống có chứng chỉ VCP (VMware Certified Professional) hoặc tương đương", "type": "personnel", "min_count": 2, "certification": "VCP"},
+      {"id": "MT-003", "description": "Có chứng chỉ ISO 9001:2015 và ISO 27001:2022 còn hiệu lực", "type": "certification", "required": ["ISO 9001:2015", "ISO 27001:2022"]},
+      {"id": "MT-004", "description": "Vốn chủ sở hữu tối thiểu 10 tỷ đồng", "type": "financial", "min_equity": 10000000000}
+    ],
+    "minimum_technical_score": 70,
+    "warranty_period": "36 tháng",
+    "status": "open",
+    "tags": ["data center", "máy chủ", "SAN", "VMware", "CNTT"]
+  },
+  {
+    "id": "GT-003",
+    "tender_code": "IB2400523003",
+    "tender_name": "Cung cấp và triển khai hệ thống Camera giám sát AI cho Sở Giao thông Vận tải TP.HCM",
+    "procuring_entity": "Sở Giao thông Vận tải TP. Hồ Chí Minh",
+    "procuring_entity_address": "63 Lý Tự Trọng, Quận 1, TP.HCM",
+    "estimated_value": 8500000000,
+    "currency": "VND",
+    "procurement_method": "rộng_rãi",
+    "selection_procedure": "1_giai_đoạn_1_túi",
+    "evaluation_method": "giá_thấp_nhất",
+    "submission_deadline": "2027-01-31T09:00:00+07:00",
+    "contract_duration": "90 ngày",
+    "funding_source": "Ngân sách thành phố",
+    "bid_security_amount": 170000000,
+    "scope_description": "Cung cấp, lắp đặt 150 camera giám sát giao thông tích hợp AI nhận dạng biển số, phát hiện vi phạm giao thông tại 50 nút giao thông trọng điểm. Bao gồm hệ thống server xử lý AI, phần mềm quản lý trung tâm điều hành và truyền dẫn cáp quang.",
+    "mandatory_technical_requirements": [
+      {"id": "MT-001", "description": "Có ít nhất 01 hợp đồng triển khai camera giám sát giao thông AI có giá trị từ 5 tỷ đồng trong 3 năm gần nhất", "type": "similar_contract", "min_count": 1, "min_value": 5000000000, "time_window_years": 3},
+      {"id": "MT-002", "description": "Có đội ngũ kỹ sư AI/ML có chứng chỉ hoặc bằng cấp liên quan", "type": "personnel", "min_count": 2}
+    ],
+    "minimum_technical_score": null,
+    "warranty_period": "24 tháng",
+    "status": "open",
+    "tags": ["camera AI", "giao thông", "giám sát", "nhận dạng"]
+  },
+  {
+    "id": "GT-004",
+    "tender_code": "IB2400523004",
+    "tender_name": "Nâng cấp hệ thống mạng WAN và bảo mật cho 28 chi nhánh Ngân hàng Phát triển Việt Nam (VDB)",
+    "procuring_entity": "Ngân hàng Phát triển Việt Nam (VDB)",
+    "procuring_entity_address": "25A Cát Linh, Đống Đa, Hà Nội",
+    "estimated_value": 45000000000,
+    "currency": "VND",
+    "procurement_method": "rộng_rãi",
+    "selection_procedure": "1_giai_đoạn_2_túi",
+    "evaluation_method": "kết_hợp",
+    "technical_weight": 60,
+    "price_weight": 40,
+    "submission_deadline": "2027-03-15T09:00:00+07:00",
+    "contract_duration": "240 ngày",
+    "funding_source": "Vốn tự có của VDB",
+    "bid_security_amount": 900000000,
+    "scope_description": "Nâng cấp toàn bộ hệ thống mạng WAN kết nối 28 chi nhánh và hội sở VDB, bao gồm: router WAN, SD-WAN controller, hệ thống VPN site-to-site, firewall cho từng chi nhánh, hệ thống giám sát mạng tập trung SOC và dịch vụ bảo trì 36 tháng.",
+    "equipment_list": [
+      {"item": "Router WAN (Cisco ISR 4451-X)", "quantity": 30, "unit": "bộ"},
+      {"item": "SD-WAN Controller (Cisco vManage)", "quantity": 1, "unit": "bộ"},
+      {"item": "Firewall chi nhánh (Fortinet FortiGate 200F)", "quantity": 28, "unit": "bộ"},
+      {"item": "Firewall hội sở (Fortinet FortiGate 1100E)", "quantity": 2, "unit": "bộ"},
+      {"item": "SIEM System (Splunk Enterprise)", "quantity": 1, "unit": "bộ"},
+      {"item": "Phần mềm giám sát mạng (SolarWinds NPM)", "quantity": 1, "unit": "license"}
+    ],
+    "mandatory_technical_requirements": [
+      {"id": "MT-001", "description": "Có ít nhất 03 hợp đồng triển khai mạng WAN/SD-WAN cho tổ chức có quy mô trên 20 chi nhánh, giá trị mỗi HĐ từ 15 tỷ đồng, trong 5 năm gần nhất", "type": "similar_contract", "min_count": 3, "min_value": 15000000000, "time_window_years": 5},
+      {"id": "MT-002", "description": "Có ít nhất 05 kỹ sư mạng chứng chỉ CCNP Security hoặc NSE 7 (Fortinet) còn hiệu lực", "type": "personnel", "min_count": 5, "certification": "CCNP Security / NSE 7"},
+      {"id": "MT-003", "description": "Có chứng chỉ ISO 27001:2022 và ISO 20000-1:2018", "type": "certification", "required": ["ISO 27001:2022", "ISO 20000-1:2018"]},
+      {"id": "MT-004", "description": "Vốn chủ sở hữu tối thiểu 20 tỷ đồng", "type": "financial", "min_equity": 20000000000},
+      {"id": "MT-005", "description": "Là Cisco Gold Partner và Fortinet Expert Partner", "type": "partnership", "required": ["Cisco Gold Partner", "Fortinet Expert Partner"]}
+    ],
+    "minimum_technical_score": 75,
+    "warranty_period": "36 tháng",
+    "status": "open",
+    "tags": ["WAN", "SD-WAN", "bảo mật", "ngân hàng", "SOC"]
+  },
+  {
+    "id": "GT-005",
+    "tender_code": "IB2400523005",
+    "tender_name": "Trang bị hệ thống mạng không dây, mạng LAN và thiết bị CNTT cho Đại học Quốc gia Hà Nội — Cơ sở Hòa Lạc",
+    "procuring_entity": "Đại học Quốc gia Hà Nội",
+    "procuring_entity_address": "144 Xuân Thủy, Cầu Giấy, Hà Nội",
+    "estimated_value": 12800000000,
+    "currency": "VND",
+    "procurement_method": "rộng_rãi",
+    "selection_procedure": "1_giai_đoạn_1_túi",
+    "evaluation_method": "giá_đánh_giá",
+    "submission_deadline": "2027-02-10T14:00:00+07:00",
+    "contract_duration": "150 ngày",
+    "funding_source": "Ngân sách nhà nước",
+    "bid_security_amount": 256000000,
+    "scope_description": "Cung cấp, lắp đặt hệ thống mạng LAN, Wi-Fi cho khu giảng đường A1-A5, khu ký túc xá B1-B3 và khu hành chính tại Cơ sở Hòa Lạc. Bao gồm 200+ access point, hệ thống switch, controller, firewall, cáp quang backbone và hạ tầng phòng server.",
+    "equipment_list": [
+      {"item": "Core Switch 10Gbps (HPE Aruba 6410)", "quantity": 4, "unit": "bộ"},
+      {"item": "Access Switch PoE+ 48 port (HPE Aruba 6300M)", "quantity": 40, "unit": "bộ"},
+      {"item": "Access Point Wi-Fi 6E Indoor (HPE Aruba AP-635)", "quantity": 200, "unit": "bộ"},
+      {"item": "Access Point Wi-Fi 6E Outdoor (HPE Aruba AP-587EX)", "quantity": 30, "unit": "bộ"},
+      {"item": "Wireless Controller (Aruba Mobility Controller 7280)", "quantity": 2, "unit": "bộ"},
+      {"item": "Firewall (Sophos XGS 4300)", "quantity": 2, "unit": "bộ"},
+      {"item": "Cáp quang single-mode + thi công hạ tầng", "quantity": 1, "unit": "gói"}
+    ],
+    "mandatory_technical_requirements": [
+      {"id": "MT-001", "description": "Có ít nhất 02 hợp đồng triển khai mạng LAN/Wi-Fi cho trường đại học hoặc cơ quan có quy mô tương đương (>100 AP) với giá trị từ 8 tỷ đồng, trong 5 năm gần nhất", "type": "similar_contract", "min_count": 2, "min_value": 8000000000, "time_window_years": 5},
+      {"id": "MT-002", "description": "Có ít nhất 02 kỹ sư mạng có chứng chỉ ACMP (Aruba Certified Mobility Professional) hoặc CCNP Enterprise", "type": "personnel", "min_count": 2, "certification": "ACMP / CCNP Enterprise"},
+      {"id": "MT-003", "description": "Có chứng chỉ ISO 9001:2015", "type": "certification", "required": "ISO 9001:2015"},
+      {"id": "MT-004", "description": "Vốn chủ sở hữu tối thiểu 5 tỷ đồng", "type": "financial", "min_equity": 5000000000}
+    ],
+    "minimum_technical_score": 65,
+    "warranty_period": "24 tháng",
+    "status": "open",
+    "tags": ["mạng LAN", "Wi-Fi", "đại học", "HPE Aruba", "CNTT"]
+  }
+]

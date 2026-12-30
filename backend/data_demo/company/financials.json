@@ -1,0 +1,32 @@
+[
+  {
+    "year": 2024,
+    "equity": 520000000000,
+    "annual_revenue": 2850000000000,
+    "profit_before_tax": 185000000000,
+    "total_assets": 1200000000000,
+    "audited": true,
+    "auditor": "Deloitte Việt Nam",
+    "source": "BCTC kiểm toán năm 2024"
+  },
+  {
+    "year": 2025,
+    "equity": 580000000000,
+    "annual_revenue": 3200000000000,
+    "profit_before_tax": 210000000000,
+    "total_assets": 1350000000000,
+    "audited": true,
+    "auditor": "Deloitte Việt Nam",
+    "source": "BCTC kiểm toán năm 2025"
+  },
+  {
+    "year": 2026,
+    "equity": 650000000000,
+    "annual_revenue": 3800000000000,
+    "profit_before_tax": 245000000000,
+    "total_assets": 1500000000000,
+    "audited": false,
+    "auditor": null,
+    "source": "BCTC quý 3/2026 (chưa kiểm toán)"
+  }
+]

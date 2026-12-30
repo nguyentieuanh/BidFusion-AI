@@ -1,0 +1,2489 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BidFusion AI — Intelligent Tender Decision & Execution Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --primary: #4F46E5;
+  --primary-light: #EEF2FF;
+  --primary-dark: #3730A3;
+  --success: #10B981;
+  --success-light: #D1FAE5;
+  --warning: #F59E0B;
+  --warning-light: #FEF3C7;
+  --danger: #EF4444;
+  --danger-light: #FEE2E2;
+  --purple: #8B5CF6;
+  --purple-light: #EDE9FE;
+  --orange: #F97316;
+  --orange-light: #FFF7ED;
+  --blue: #3B82F6;
+  --blue-light: #DBEAFE;
+  --gray-50: #F9FAFB;
+  --gray-100: #F3F4F6;
+  --gray-200: #E5E7EB;
+  --gray-300: #D1D5DB;
+  --gray-400: #9CA3AF;
+  --gray-500: #6B7280;
+  --gray-600: #4B5563;
+  --gray-700: #374151;
+  --gray-800: #1F2937;
+  --gray-900: #111827;
+  --sidebar-bg: #0F172A;
+  --sidebar-hover: #1E293B;
+  --sidebar-active: #334155;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', -apple-system, sans-serif; background: var(--gray-50); color: var(--gray-800); font-size: 14px; line-height: 1.6; }
+/* Sidebar */
+.sidebar {
+  position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: var(--sidebar-bg);
+  display: flex; flex-direction: column; z-index: 100; transition: transform 0.3s;
+}
+.sidebar-logo { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.sidebar-logo h1 { color: #fff; font-size: 18px; font-weight: 700; }
+.sidebar-logo span { color: var(--primary); }
+.sidebar-logo p { color: var(--gray-400); font-size: 10px; margin-top: 2px; letter-spacing: 0.5px; }
+.sidebar-nav { flex: 1; padding: 12px 8px; overflow-y: auto; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+  color: var(--gray-400); cursor: pointer; transition: all 0.15s; font-size: 13px; font-weight: 500;
+  margin-bottom: 2px; text-decoration: none;
+}
+.nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+.nav-item.active { background: var(--sidebar-active); color: #fff; }
+.nav-item .nav-icon { width: 20px; text-align: center; font-size: 15px; display:inline-flex;align-items:center;justify-content:center; }
+.nav-item .nav-icon svg { width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round; }
+.nav-stage { font-size: 10px; color: var(--gray-500); padding: 16px 12px 6px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+/* Main */
+.main { margin-left: 220px; min-height: 100vh; }
+.header {
+  position: sticky; top: 0; z-index: 50; padding: 14px 28px;
+  background: rgba(249,250,251,0.85); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: space-between;
+}
+.header h2 { font-size: 18px; font-weight: 700; color: var(--gray-900); }
+.header-badges { display: flex; gap: 8px; align-items: center; }
+.content { padding: 24px 28px; }
+/* Page sections */
+.page { display: none; }
+.page.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+/* Cards */
+.card {
+  background: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 20px; margin-bottom: 20px; border: 1px solid var(--gray-100);
+}
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.card-title { font-size: 15px; font-weight: 700; color: var(--gray-900); }
+.card-subtitle { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+/* Grid */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+/* Tags & Badges */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+  border-radius: 20px; font-size: 11px; font-weight: 600;
+}
+.tag-green { background: var(--success-light); color: #065F46; }
+.tag-red { background: var(--danger-light); color: #991B1B; }
+.tag-yellow { background: var(--warning-light); color: #92400E; }
+.tag-blue { background: var(--blue-light); color: #1E40AF; }
+.tag-purple { background: var(--purple-light); color: #5B21B6; }
+.tag-orange { background: var(--orange-light); color: #9A3412; }
+.tag-gray { background: var(--gray-100); color: var(--gray-600); }
+/* KPI */
+.kpi-card {
+  background: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 18px 20px; border: 1px solid var(--gray-100);
+}
+.kpi-label { font-size: 12px; color: var(--gray-500); font-weight: 500; }
+.kpi-value { font-size: 28px; font-weight: 800; color: var(--gray-900); margin-top: 4px; }
+.kpi-change { font-size: 12px; margin-top: 4px; }
+/* Tables */
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid var(--gray-200); background: var(--gray-50); }
+td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); font-size: 13px; }
+tr:hover { background: var(--gray-50); }
+tr.row-danger { background: var(--danger-light); }
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
+  border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer;
+  border: none; transition: all 0.15s;
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover { background: #059669; }
+.btn-outline { background: #fff; color: var(--gray-700); border: 1px solid var(--gray-300); }
+.btn-outline:hover { background: var(--gray-50); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Upload zone */
+.upload-zone {
+  border: 2px dashed var(--gray-300); border-radius: var(--radius); padding: 32px;
+  text-align: center; cursor: pointer; transition: all 0.2s; background: var(--gray-50);
+}
+.upload-zone:hover { border-color: var(--primary); background: var(--primary-light); }
+.upload-zone.uploaded { border-color: var(--success); background: var(--success-light); border-style: solid; }
+.upload-zone .upload-icon { font-size: 32px; margin-bottom: 8px; }
+.upload-zone .upload-text { font-size: 13px; color: var(--gray-500); }
+.upload-zone .upload-text strong { color: var(--primary); }
+/* Search */
+.search-bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+  border: 1px solid var(--gray-300); border-radius: var(--radius-sm); background: #fff;
+  width: 100%;
+}
+.search-bar input { border: none; outline: none; flex: 1; font-size: 13px; font-family: inherit; }
+/* Filter chips */
+.filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  cursor: pointer; border: 1px solid var(--gray-300); background: #fff; color: var(--gray-600);
+  transition: all 0.15s;
+}
+.chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+/* Callout */
+.callout {
+  border-radius: var(--radius-sm); padding: 14px 16px; font-size: 13px; line-height: 1.6;
+  display: flex; gap: 10px; align-items: flex-start;
+}
+.callout-info { background: var(--blue-light); border-left: 3px solid var(--blue); }
+.callout-warning { background: var(--warning-light); border-left: 3px solid var(--warning); }
+.callout-danger { background: var(--danger-light); border-left: 3px solid var(--danger); }
+.callout-success { background: var(--success-light); border-left: 3px solid var(--success); }
+.callout-purple { background: var(--purple-light); border-left: 3px solid var(--purple); }
+.callout .callout-icon { font-size: 14px; flex-shrink: 0; width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;background:rgba(0,0,0,.06); }
+/* Stepper */
+.stepper { display: flex; align-items: center; gap: 0; margin: 16px 0; }
+.step-item { flex: 1; text-align: center; position: relative; }
+.step-circle {
+  width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; margin: 0 auto 8px; font-size: 18px; font-weight: 800;
+  color: #fff;
+}
+.step-label { font-size: 11px; font-weight: 600; color: var(--gray-700); }
+.step-desc { font-size: 10px; color: var(--gray-500); margin-top: 2px; }
+.step-arrow { font-size: 20px; color: var(--gray-400); flex-shrink: 0; margin-top: -24px; }
+/* Expandable */
+.expandable-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; cursor: pointer; border-radius: var(--radius-sm);
+  background: var(--gray-50); margin-bottom: 4px; transition: background 0.15s;
+}
+.expandable-header:hover { background: var(--gray-100); }
+.expandable-content { padding: 12px 16px; display: none; }
+.expandable-content.open { display: block; }
+/* Slider */
+.slider-group { margin-bottom: 16px; }
+.slider-group label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--gray-700); margin-bottom: 6px; }
+.slider-group input[type=range] { width: 100%; accent-color: var(--primary); }
+/* Progress bar */
+.progress-bar { background: var(--gray-200); border-radius: 20px; height: 8px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 20px; transition: width 0.3s; }
+/* Scenario cards */
+.scenario-card {
+  border: 2px solid var(--gray-200); border-radius: var(--radius); padding: 16px;
+  cursor: pointer; transition: all 0.2s; position: relative;
+}
+.scenario-card:hover { border-color: var(--primary); }
+.scenario-card.selected { border-color: var(--primary); background: var(--primary-light); }
+.scenario-card .sc-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.scenario-card .sc-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.scenario-card .sc-desc { font-size: 12px; color: var(--gray-500); }
+.ai-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; background: var(--primary); color: #fff; }
+/* Radar chart container */
+.chart-container { position: relative; max-width: 320px; margin: 0 auto; }
+/* Detail panel */
+.detail-panel {
+  position: fixed; right: 0; top: 0; bottom: 0; width: 420px;
+  background: #fff; box-shadow: -4px 0 20px rgba(0,0,0,0.1); z-index: 200;
+  transform: translateX(100%); transition: transform 0.3s; overflow-y: auto; padding: 24px;
+}
+.detail-panel.open { transform: translateX(0); }
+.detail-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 199;
+  display: none;
+}
+.detail-overlay.open { display: block; }
+/* Approval gate */
+.approval-gate {
+  border: 2px solid var(--success); border-radius: var(--radius); padding: 20px;
+  background: linear-gradient(135deg, var(--success-light), #fff);
+}
+/* Architecture layers */
+.arch-layer {
+  border-radius: var(--radius-sm); padding: 16px; margin-bottom: 12px;
+  background: #fff; border: 1px solid var(--gray-200);
+}
+.arch-layer .layer-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+/* Code block */
+.code-block {
+  background: var(--gray-900); color: #E5E7EB; padding: 16px; border-radius: var(--radius-sm);
+  font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.8; overflow-x: auto;
+  white-space: pre;
+}
+/* Ingestion cards */
+.ingest-card {
+  border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 20px;
+  text-align: center; cursor: pointer; transition: all 0.2s; background: #fff;
+}
+.ingest-card:hover { border-color: var(--primary); box-shadow: var(--shadow-md); }
+.ingest-card.selected { border-color: var(--primary); background: var(--primary-light); }
+.ingest-card .ic-icon { font-size: 28px; margin-bottom: 8px; }
+.ingest-card .ic-title { font-size: 14px; font-weight: 700; }
+.ingest-card .ic-desc { font-size: 11px; color: var(--gray-500); margin-top: 4px; }
+.ingest-card .ic-legal { display: inline-block; margin-top: 8px; }
+/* Priority colors */
+.priority-p0 { border-left: 4px solid var(--danger); }
+.priority-p1 { border-left: 4px solid var(--warning); }
+.priority-p2 { border-left: 4px solid var(--gray-300); }
+/* Timeline */
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--gray-200); }
+.timeline-item { position: relative; margin-bottom: 16px; }
+.timeline-item::before {
+  content: ''; position: absolute; left: -20px; top: 4px;
+  width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--primary); background: #fff;
+}
+.timeline-item.done::before { background: var(--success); border-color: var(--success); }
+/* Version indicator */
+.version-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 600; background: var(--blue-light); color: var(--blue); }
+/* Config panel */
+.config-panel { background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 16px; }
+.config-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.config-row label { font-size: 12px; font-weight: 600; color: var(--gray-700); min-width: 120px; }
+.config-row input, .config-row select { padding: 6px 10px; border: 1px solid var(--gray-300); border-radius: var(--radius-xs); font-size: 12px; font-family: inherit; }
+/* Responsive */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .main { margin-left: 0; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .detail-panel { width: 100%; }
+}
+/* Discovery steps */
+.discovery-steps { counter-reset: step; }
+.discovery-step { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.discovery-step::before {
+  counter-increment: step; content: counter(step);
+  min-width: 28px; height: 28px; border-radius: 50%; background: var(--primary);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+}
+/* Pricing column */
+.pricing-col {
+  border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 20px; text-align: center;
+  position: relative;
+}
+.pricing-col.recommended { border-color: var(--primary); border-width: 2px; }
+.pricing-col .pc-name { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.pricing-col .pc-price { font-size: 24px; font-weight: 800; color: var(--primary); margin: 8px 0; }
+.pricing-col .pc-desc { font-size: 12px; color: var(--gray-500); }
+.pricing-col ul { text-align: left; margin-top: 12px; list-style: none; }
+.pricing-col ul li { font-size: 12px; padding: 4px 0; color: var(--gray-600); }
+.pricing-col ul li::before { content: '✓ '; color: var(--success); font-weight: 700; }
+/* QA item */
+.qa-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); margin-bottom: 4px; }
+.qa-critical { background: var(--danger-light); }
+.qa-warning { background: var(--warning-light); }
+.qa-passed { background: var(--success-light); }
+.qa-unverified { background: var(--purple-light); }
+.qa-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+/* Tab buttons for data groups */
+.tab-btns { display: flex; gap: 2px; border-bottom: 2px solid var(--gray-200); margin-bottom: 16px; }
+.tab-btn {
+  padding: 8px 16px; font-size: 12px; font-weight: 600; cursor: pointer;
+  border: none; background: none; color: var(--gray-500); border-bottom: 2px solid transparent;
+  margin-bottom: -2px; transition: all 0.15s;
+}
+.tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+/* Category tag letters */
+.cat-tag {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 800;
+}
+.cat-E { background: var(--danger-light); color: #991B1B; }
+.cat-T { background: var(--blue-light); color: #1E40AF; }
+.cat-S { background: var(--purple-light); color: #5B21B6; }
+.cat-A { background: var(--gray-100); color: var(--gray-600); }
+.cat-C { background: var(--orange-light); color: #9A3412; }
+.cat-$ { background: var(--success-light); color: #065F46; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <h1>Bid<span>Fusion</span> AI</h1>
+    <p>INTELLIGENT TENDER PLATFORM</p>
+  </div>
+  <div class="sidebar-nav">
+    <a class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> Tổng quan
+    </a>
+    <div class="nav-stage">Quy trình</div>
+    <a class="nav-item" onclick="showPage('understand')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> Tìm gói thầu
+    </a>
+    <a class="nav-item" onclick="showPage('verify')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg></span> Hồ sơ năng lực
+    </a>
+    <a class="nav-item" onclick="showPage('decide')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg></span> Chiến lược
+    </a>
+    <a class="nav-item" onclick="showPage('execute')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span> Chuẩn bị hồ sơ
+    </a>
+    <div class="nav-stage">Hệ thống</div>
+    <a class="nav-item" onclick="showPage('methodology')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span> Công nghệ AI
+    </a>
+    <a class="nav-item" onclick="showPage('architecture')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a4 4 0 00-8 0v2"/></svg></span> Kiến trúc
+    </a>
+  </div>
+</nav>
+
+<!-- Detail Panel Overlay -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetail()"></div>
+<div class="detail-panel" id="detailPanel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+    <h3 id="detailTitle" style="font-size:16px;font-weight:700">Chi tiết gói thầu</h3>
+    <button class="btn btn-outline btn-sm" onclick="closeDetail()">✕ Đóng</button>
+  </div>
+  <div id="detailBody"></div>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+  <div class="header">
+    <h2 id="pageTitle">Dashboard</h2>
+    <div class="header-badges">
+      <span class="tag tag-blue">Demo Mode</span>
+      <span class="tag tag-green">AI Active</span>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- ==================== DASHBOARD ==================== -->
+    <div class="page active" id="page-dashboard">
+      <div class="grid-4" style="margin-bottom:20px">
+        <div class="kpi-card">
+          <div class="kpi-label">Gói thầu theo dõi</div>
+          <div class="kpi-value">12</div>
+          <div class="kpi-change" style="color:var(--success)">↑ 3 mới tuần này</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Đang chuẩn bị HSDT</div>
+          <div class="kpi-value">3</div>
+          <div class="kpi-change" style="color:var(--warning)">1 deadline gần</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tỷ lệ trúng thầu (Q4)</div>
+          <div class="kpi-value">42%</div>
+          <div class="kpi-change" style="color:var(--success)">↑ 8% vs Q3</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng giá trị theo dõi</div>
+          <div class="kpi-value">107<span style="font-size:16px">tỷ</span></div>
+          <div class="kpi-change" style="color:var(--primary)">5 gói đang xét</div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Trạng thái gói thầu</div>
+          </div>
+          <canvas id="pipelineChart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Phân bổ theo lĩnh vực</div>
+          </div>
+          <canvas id="sectorChart" height="200"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Danh sách gói thầu gần đây</div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:14px">
+          <div class="search-bar" style="max-width:320px">
+            <span style="font-size:14px">⌕</span>
+            <input type="text" placeholder="Tìm kiếm gói thầu..." id="dashSearch" oninput="filterDashTenders()">
+          </div>
+          <div class="filter-chips">
+            <span class="chip active" onclick="setDashFilter(this,'all')">Tất cả</span>
+            <span class="chip" onclick="setDashFilter(this,'understand')">Phân tích</span>
+            <span class="chip" onclick="setDashFilter(this,'verify')">Xác minh</span>
+            <span class="chip" onclick="setDashFilter(this,'decide')">Quyết định</span>
+            <span class="chip" onclick="setDashFilter(this,'execute')">Chuẩn bị</span>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Mã</th><th>Tên gói thầu</th><th>Giá trị</th><th>Hạn nộp</th><th>Giai đoạn</th><th>Khả năng</th></tr></thead>
+          <tbody id="dashTenderBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== STAGE 1: UNDERSTAND ==================== -->
+    <div class="page" id="page-understand">
+
+      <!-- 1.1 Tender Ingestion -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Nhập dữ liệu gói thầu</div>
+            <div class="card-subtitle">Tải HSMT, kết nối nguồn dữ liệu hoặc nhập thủ công</div>
+          </div>
+        </div>
+
+        <!-- Upload zone -->
+        <div class="upload-zone" id="hsmtUpload" onclick="simulateUpload(this,'HSMT_GoiThau_CNTT_2027.zip đã tải lên thành công')">
+          <div class="upload-icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          <div class="upload-text">Kéo thả file HSMT vào đây hoặc <strong>nhấp để chọn file</strong></div>
+          <div style="font-size:11px;color:var(--gray-400);margin-top:4px">Hỗ trợ: PDF, DOCX, ZIP • Tối đa 100MB</div>
+        </div>
+
+        <!-- Ingestion channels -->
+        <div style="margin-top:20px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px">Nguồn dữ liệu gói thầu</div>
+          <div class="grid-3">
+            <div class="ingest-card selected" onclick="selectIngestCard(this,'ingest-upload')">
+              <div class="ic-icon" style="font-size:20px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+              <div class="ic-title">Upload trực tiếp</div>
+              <div class="ic-desc">Tải file HSMT từ chủ đầu tư hoặc hệ thống mua sắm công</div>
+            </div>
+            <div class="ingest-card" onclick="selectIngestCard(this,'ingest-api')">
+              <div class="ic-icon" style="font-size:20px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg></div>
+              <div class="ic-title">API Connector</div>
+              <div class="ic-desc">Kết nối nguồn dữ liệu đấu thầu tự động</div>
+            </div>
+            <div class="ingest-card" onclick="selectIngestCard(this,'ingest-manual')">
+              <div class="ic-icon" style="font-size:20px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
+              <div class="ic-title">Nhập thủ công</div>
+              <div class="ic-desc">Nhập thông tin gói thầu trực tiếp qua biểu mẫu</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ingestion panels (shown on card click) -->
+        <div id="ingest-upload" class="ingest-panel" style="margin-top:16px;display:block">
+          <div style="padding:16px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:13px;font-weight:600;margin-bottom:8px">File đã tải lên</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#fff;border-radius:6px;border:1px solid var(--gray-200)">
+                <div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span style="font-size:12px;font-weight:500">HSMT_GoiThau_CNTT_2027.pdf</span></div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="font-size:10px;color:var(--gray-400)">12.4 MB</span><span class="tag tag-green">Đã xử lý</span></div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#fff;border-radius:6px;border:1px solid var(--gray-200)">
+                <div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span style="font-size:12px;font-weight:500">VanBanLamRo_Lan1.docx</span></div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="font-size:10px;color:var(--gray-400)">2.1 MB</span><span class="tag tag-green">Đã xử lý</span></div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#fff;border-radius:6px;border:1px solid var(--gray-200)">
+                <div style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span style="font-size:12px;font-weight:500">PhuLuc_YeuCauKyThuat.xlsx</span></div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="font-size:10px;color:var(--gray-400)">856 KB</span><span class="tag tag-yellow">Đang xử lý</span></div>
+              </div>
+            </div>
+            <div style="margin-top:10px;font-size:11px;color:var(--gray-500)">3 file • 15.3 MB tổng • Hệ thống tự phát hiện phiên bản sửa đổi</div>
+          </div>
+        </div>
+
+        <div id="ingest-api" class="ingest-panel" style="margin-top:16px;display:none">
+          <div style="padding:16px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:13px;font-weight:600;margin-bottom:12px">Cấu hình kết nối API</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Nhà cung cấp</label><select style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>DauThau.info</option><option>Nguồn khác</option></select></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">API Key</label><input type="password" value="••••••••••••" style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Tần suất đồng bộ</label><select style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>Mỗi giờ</option><option>Mỗi ngày</option><option>Thủ công</option></select></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Trạng thái</label><div style="padding:7px 10px;border-radius:6px;font-size:12px"><span class="tag tag-green">Đã kết nối</span> <span style="color:var(--gray-400);font-size:10px">lần cuối: 10:30 hôm nay</span></div></div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="this.textContent='Đang đồng bộ...';setTimeout(()=>this.textContent='Đồng bộ thành công — 3 gói mới',1200)">Đồng bộ ngay</button><button class="btn btn-outline btn-sm">Kiểm tra kết nối</button></div>
+          </div>
+        </div>
+
+        <div id="ingest-manual" class="ingest-panel" style="margin-top:16px;display:none">
+          <div style="padding:16px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:13px;font-weight:600;margin-bottom:12px">Nhập thông tin gói thầu</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Tên gói thầu</label><input placeholder="VD: Cung cấp thiết bị mạng LAN" style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Chủ đầu tư</label><input placeholder="VD: Tập đoàn ABC" style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Giá trị (VNĐ)</label><input placeholder="18,500,000,000" style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Deadline nộp hồ sơ</label><input type="date" style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Hình thức</label><select style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>Rộng rãi</option><option>Hạn chế</option><option>Chào hàng cạnh tranh</option><option>Chỉ định thầu</option></select></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Lĩnh vực</label><select style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>CNTT</option><option>Viễn thông</option><option>Thiết bị mạng</option><option>Phần mềm</option></select></div>
+            </div>
+            <div style="margin-top:8px"><label style="font-size:11px;font-weight:600;display:block;margin-bottom:3px">Mô tả / Ghi chú</label><textarea rows="2" placeholder="Mô tả ngắn về phạm vi gói thầu..." style="width:100%;padding:7px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px;resize:vertical"></textarea></div>
+            <div style="margin-top:12px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="this.textContent='Đã lưu thành công';this.classList.remove('btn-primary');this.classList.add('btn-success')">Lưu gói thầu</button><button class="btn btn-outline btn-sm">Xóa form</button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tender Filter Profile Config -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Tender Filter Profile — Cấu hình doanh nghiệp</div>
+        </div>
+        <div class="config-panel" id="configPanel">
+          <div class="config-row">
+            <label>Lĩnh vực:</label>
+            <input type="text" class="cfg-input" value="CNTT, Viễn thông, Thiết bị mạng" style="flex:1" readonly>
+          </div>
+          <div class="config-row">
+            <label>Từ khóa bao gồm:</label>
+            <input type="text" class="cfg-input" value="mạng LAN, server, switch, firewall, phần mềm" style="flex:1" readonly>
+          </div>
+          <div class="config-row">
+            <label>Từ khóa loại trừ:</label>
+            <input type="text" class="cfg-input" value="xây dựng, thủy lợi, thuốc" style="flex:1" readonly>
+          </div>
+          <div class="config-row">
+            <label>Giá trị (VNĐ):</label>
+            <input type="text" class="cfg-input" value="5 tỷ" style="width:80px" readonly>
+            <span style="color:var(--gray-400)">→</span>
+            <input type="text" class="cfg-input" value="50 tỷ" style="width:80px" readonly>
+          </div>
+          <div class="config-row">
+            <label>Khu vực:</label>
+            <input type="text" class="cfg-input" value="Hà Nội, TP.HCM, Đà Nẵng" style="flex:1" readonly>
+          </div>
+          <div class="config-row">
+            <label>Hình thức:</label>
+            <input type="text" class="cfg-input" value="Rộng rãi, Chào hàng cạnh tranh" style="flex:1" readonly>
+          </div>
+          <div class="config-row">
+            <label>Deadline tối thiểu:</label>
+            <input type="text" class="cfg-input" value="15 ngày" style="width:80px" readonly>
+          </div>
+          <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--gray-200);display:flex;gap:8px;justify-content:flex-end">
+            <button class="btn btn-outline btn-sm" id="cfgEditBtn" onclick="editFilterProfile()">Chỉnh sửa</button>
+            <button class="btn btn-primary btn-sm" id="cfgSaveBtn" style="display:none" onclick="saveFilterProfile()">Lưu thay đổi</button>
+            <button class="btn btn-outline btn-sm" id="cfgCancelBtn" style="display:none" onclick="cancelFilterProfile()">Hủy</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tender List -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Gói thầu phù hợp</div>
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:11px;color:var(--gray-500)">Hiển thị 5 gói ví dụ</span><span class="tag tag-green">Demo</span></div>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:14px">
+          <div class="search-bar" style="max-width:320px">
+            <span style="font-size:14px">⌕</span>
+            <input type="text" placeholder="Tìm kiếm gói thầu..." id="s1Search" oninput="filterS1Tenders()">
+          </div>
+          <div class="filter-chips" id="s1Chips">
+            <span class="chip active" onclick="setS1Filter(this,'all')">Tất cả</span>
+            <span class="chip" onclick="setS1Filter(this,'Rộng rãi')">Rộng rãi</span>
+            <span class="chip" onclick="setS1Filter(this,'Hạn chế')">Hạn chế</span>
+            <span class="chip" onclick="setS1Filter(this,'Chào hàng')">Chào hàng</span>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Mã</th><th>Tên gói thầu</th><th>Giá trị</th><th>Hình thức</th><th>Phù hợp</th><th>Hạn nộp</th><th></th></tr></thead>
+          <tbody id="s1TenderBody"></tbody>
+        </table>
+      </div>
+
+      <!-- 1.2 Hierarchical Document Processing -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Phân tích HSMT</div>
+            <div class="card-subtitle">AI đọc và trích xuất dữ liệu có cấu trúc từ hồ sơ mời thầu</div>
+          </div>
+          <div class="version-badge">v2 (sửa đổi lần 1)</div>
+        </div>
+
+        <!-- Document sections -->
+        <div style="font-size:13px;font-weight:600;margin-bottom:10px">Cấu trúc tài liệu — GT-001</div>
+        <div style="margin-bottom:16px">
+          <div class="expandable-header" onclick="toggleExpand(this)" style="margin-left:0;border-left:4px solid var(--success);padding-left:12px">
+            <div><span class="tag tag-green" style="margin-right:8px">Đã xử lý</span> <strong>Bảng dữ liệu đấu thầu (E-BDL)</strong> — tr.1–8</div>
+            <span>▼</span>
+          </div>
+          <div class="expandable-content open" style="margin-left:4px;border-left:4px solid var(--success);padding-left:16px">
+            <div style="font-size:12px;color:var(--gray-500);margin-bottom:4px">Giá trị, hình thức, deadline, phương thức đánh giá</div>
+            <div style="font-size:12px">Đã phân tích — 12 thông tin tổng quan</div>
+          </div>
+          <div class="expandable-header" onclick="toggleExpand(this)" style="border-left:4px solid var(--success);padding-left:12px">
+            <div><span class="tag tag-green" style="margin-right:8px">Đã xử lý</span> <strong>Tiêu chuẩn đánh giá năng lực (TCDG)</strong> — tr.9–28</div>
+            <span>▼</span>
+          </div>
+          <div class="expandable-content open" style="margin-left:4px;border-left:4px solid var(--success);padding-left:16px">
+            <div style="font-size:12px;color:var(--gray-500);margin-bottom:4px">Điều kiện tham gia và tiêu chí chấm điểm</div>
+            <div style="font-size:12px">Đã phân tích — 18 yêu cầu</div>
+          </div>
+          <div class="expandable-header" onclick="toggleExpand(this)" style="border-left:4px solid var(--gray-300);padding-left:12px">
+            <div><span class="tag tag-gray" style="margin-right:8px">Chưa xử lý</span> <strong>Yêu cầu kỹ thuật / Terms of Reference</strong> — tr.29–87</div>
+            <span>▶</span>
+          </div>
+          <div class="expandable-content" style="margin-left:4px;border-left:4px solid var(--gray-300);padding-left:16px">
+            <div style="font-size:12px;color:var(--gray-500);margin-bottom:8px">Chi tiết kỹ thuật, thông số, phạm vi công việc</div>
+            <button class="btn btn-outline btn-sm" onclick="this.textContent='Đang phân tích 58 trang...';this.disabled=true;setTimeout(()=>{this.textContent='Đã phân tích — 24 yêu cầu kỹ thuật';this.style.color='var(--success)';this.style.borderColor='var(--success)';this.closest('.expandable-content').previousElementSibling.querySelector('.tag').className='tag tag-green';this.closest('.expandable-content').previousElementSibling.querySelector('.tag').textContent='Đã xử lý'},2000)">Phân tích phần này</button>
+          </div>
+          <div class="expandable-header" onclick="toggleExpand(this)" style="border-left:4px solid var(--gray-300);padding-left:12px">
+            <div><span class="tag tag-gray" style="margin-right:8px">Chưa xử lý</span> <strong>Điều kiện hợp đồng</strong> — tr.88–132</div>
+            <span>▶</span>
+          </div>
+          <div class="expandable-content" style="margin-left:4px;border-left:4px solid var(--gray-300);padding-left:16px">
+            <div style="font-size:12px;color:var(--gray-500);margin-bottom:8px">Phạt, bảo hành, thanh toán, bảo lãnh</div>
+            <button class="btn btn-outline btn-sm" onclick="this.textContent='Đang phân tích 44 trang...';this.disabled=true;setTimeout(()=>{this.textContent='Đã phân tích — 5 điều kiện hợp đồng';this.style.color='var(--success)';this.style.borderColor='var(--success)';this.closest('.expandable-content').previousElementSibling.querySelector('.tag').className='tag tag-green';this.closest('.expandable-content').previousElementSibling.querySelector('.tag').textContent='Đã xử lý'},2000)">Phân tích phần này</button>
+          </div>
+          <div class="expandable-header" onclick="toggleExpand(this)" style="border-left:4px solid var(--gray-300);padding-left:12px">
+            <div><span class="tag tag-gray" style="margin-right:8px">Chưa xử lý</span> <strong>Biểu mẫu</strong> — tr.133–198</div>
+            <span>▶</span>
+          </div>
+          <div class="expandable-content" style="margin-left:4px;border-left:4px solid var(--gray-300);padding-left:16px">
+            <div style="font-size:12px;color:var(--gray-500);margin-bottom:8px">Danh sách biểu mẫu cần điền khi chuẩn bị hồ sơ</div>
+            <button class="btn btn-outline btn-sm" onclick="this.textContent='Đang liệt kê...';this.disabled=true;setTimeout(()=>{this.textContent='Phát hiện 12 biểu mẫu cần điền';this.style.color='var(--success)';this.style.borderColor='var(--success)';this.closest('.expandable-content').previousElementSibling.querySelector('.tag').className='tag tag-green';this.closest('.expandable-content').previousElementSibling.querySelector('.tag').textContent='Đã xử lý'},1500)">Liệt kê biểu mẫu</button>
+          </div>
+        </div>
+
+        <!-- Extracted Data Tabs -->
+        <div style="font-size:13px;font-weight:600;margin-bottom:8px">Thông tin đã trích xuất</div>
+        <div class="tab-btns">
+          <button class="tab-btn active" onclick="switchTab(this,'tabA')">Thông tin tổng quan</button>
+          <button class="tab-btn" onclick="switchTab(this,'tabB')">Điều kiện năng lực</button>
+          <button class="tab-btn" onclick="switchTab(this,'tabC')">Tiêu chí chấm điểm</button>
+          <button class="tab-btn" onclick="switchTab(this,'tabD')">Điều kiện hợp đồng</button>
+        </div>
+        <div class="tab-content active" id="tabA">
+          <table>
+            <thead><tr><th>Thông tin</th><th>Giá trị</th><th>Nguồn trong HSMT</th></tr></thead>
+            <tbody>
+              <tr><td>Tên gói thầu</td><td>Cung cấp thiết bị mạng LAN/WAN</td><td>E-BDL, tr.1</td></tr>
+              <tr><td>Mã gói thầu</td><td>IB2400123456</td><td>E-BDL, tr.1</td></tr>
+              <tr><td>Chủ đầu tư</td><td>Tập đoàn ABC</td><td>E-BDL, tr.1</td></tr>
+              <tr><td style="font-weight:600">Giá trị gói thầu</td><td style="font-weight:600">18,500,000,000 VNĐ</td><td>E-BDL, tr.3</td></tr>
+              <tr><td>Hình thức lựa chọn</td><td>Rộng rãi — 1 giai đoạn 2 túi hồ sơ</td><td>E-BDL, tr.2</td></tr>
+              <tr><td>Hạn nộp hồ sơ</td><td style="font-weight:600">15/01/2027 — 09:00</td><td>E-BDL, tr.5</td></tr>
+              <tr><td>Bảo lãnh dự thầu</td><td>300,000,000 VNĐ</td><td>E-BDL, tr.4</td></tr>
+              <tr><td>Trọng số KT / Giá</td><td>70% / 30%</td><td>TCDG, tr.9</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tab-content" id="tabB">
+          <table>
+            <thead><tr><th>Yêu cầu</th><th>Chi tiết</th><th>Nguồn trong HSMT</th></tr></thead>
+            <tbody>
+              <tr><td>Hợp đồng tương tự</td><td>≥ 2 HĐ, giá trị ≥ 10 tỷ/HĐ, thiết bị mạng, 5 năm gần nhất</td><td>TCDG, tr.8</td></tr>
+              <tr><td>Nhân sự chủ chốt</td><td>Chủ nhiệm DA: PMP/CCNP, 5 năm KN; KS mạng: CCNA ×3</td><td>TCDG, tr.10</td></tr>
+              <tr><td>Năng lực tài chính</td><td>Vốn chủ sở hữu ≥ 5 tỷ, BCTC 2025 đã kiểm toán</td><td>TCDG, tr.12</td></tr>
+              <tr><td>Chứng chỉ</td><td>ISO 9001, ISO 27001</td><td>TCDG, tr.14</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tab-content" id="tabC">
+          <table>
+            <thead><tr><th>Tiêu chí</th><th>Điểm tối đa</th><th>Nguồn trong HSMT</th></tr></thead>
+            <tbody>
+              <tr><td>Giải pháp kỹ thuật</td><td style="font-weight:600">50 điểm</td><td>TCDG, tr.14</td></tr>
+              <tr><td>Kinh nghiệm triển khai</td><td style="font-weight:600">20 điểm</td><td>TCDG, tr.16</td></tr>
+              <tr><td>Nhân sự bổ sung</td><td style="font-weight:600">15 điểm</td><td>TCDG, tr.17</td></tr>
+              <tr><td>ISO / chứng chỉ</td><td style="font-weight:600">15 điểm</td><td>TCDG, tr.18</td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px;font-size:12px;color:var(--gray-500)">Điểm kỹ thuật tối thiểu: <strong>70 điểm</strong> • Phương pháp: Giá đánh giá</div>
+        </div>
+        <div class="tab-content" id="tabD">
+          <table>
+            <thead><tr><th>Điều khoản</th><th>Nội dung</th><th>Nguồn trong HSMT</th></tr></thead>
+            <tbody>
+              <tr><td>Thời gian thực hiện</td><td>120 ngày</td><td>E-BDL, tr.3</td></tr>
+              <tr><td>Bảo hành</td><td>24 tháng</td><td>E-ĐKCT, tr.92</td></tr>
+              <tr><td>Phạt chậm tiến độ</td><td>0.1%/ngày, tối đa 10% giá trị HĐ</td><td>E-ĐKCT, tr.95</td></tr>
+              <tr><td>Tạm ứng</td><td>Không có</td><td>E-ĐKCT, tr.98</td></tr>
+              <tr><td>Bảo lãnh thực hiện</td><td>10% giá trị HĐ</td><td>E-ĐKCT, tr.100</td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:8px;font-size:12px;color:var(--gray-400)">Điều kiện hợp đồng sẽ được phân tích chi tiết khi doanh nghiệp quyết định tham gia</div>
+        </div>
+      </div>
+
+      <!-- 1.3 Requirement Decomposition -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Danh sách yêu cầu</div>
+            <div class="card-subtitle">Tất cả yêu cầu từ HSMT — phân nhóm, đánh giá mức độ quan trọng</div>
+          </div>
+          <span class="tag tag-blue">18 yêu cầu</span>
+        </div>
+        <table>
+          <thead><tr><th style="width:40px">Cat</th><th>Mã</th><th>Yêu cầu</th><th>Loại</th><th>Hệ quả</th><th>Nguồn</th></tr></thead>
+          <tbody>
+            <tr><td><span class="cat-tag cat-E">E</span></td><td>REQ-001</td><td>Đăng ký kinh doanh hợp lệ</td><td><span class="tag tag-red">Binary</span></td><td>Loại hồ sơ</td><td>E-BDL tr.2</td></tr>
+            <tr><td><span class="cat-tag cat-E">E</span></td><td>REQ-002</td><td>Không bị cấm thầu</td><td><span class="tag tag-red">Binary</span></td><td>Loại hồ sơ</td><td>E-CDNT tr.5</td></tr>
+            <tr><td><span class="cat-tag cat-T">T</span></td><td>REQ-003</td><td>HĐ tương tự ≥ 10 tỷ × 2</td><td><span class="tag tag-red">Binary</span></td><td>Loại hồ sơ</td><td>TCDG tr.8</td></tr>
+            <tr><td><span class="cat-tag cat-T">T</span></td><td>REQ-004</td><td>CCNA/CCNP ≥ 3 người</td><td><span class="tag tag-red">Binary</span></td><td>Loại hồ sơ</td><td>TCDG tr.10</td></tr>
+            <tr><td><span class="cat-tag cat-T">T</span></td><td>REQ-005</td><td>Năng lực tài chính ≥ 5 tỷ vốn CSH</td><td><span class="tag tag-red">Binary</span></td><td>Loại hồ sơ</td><td>TCDG tr.12</td></tr>
+            <tr><td><span class="cat-tag cat-S">S</span></td><td>REQ-006</td><td>Giải pháp kỹ thuật</td><td><span class="tag tag-purple">Scored (50)</span></td><td>Giảm điểm</td><td>TCDG tr.14</td></tr>
+            <tr><td><span class="cat-tag cat-S">S</span></td><td>REQ-007</td><td>Kinh nghiệm triển khai</td><td><span class="tag tag-purple">Scored (20)</span></td><td>Giảm điểm</td><td>TCDG tr.16</td></tr>
+            <tr><td><span class="cat-tag cat-S">S</span></td><td>REQ-008</td><td>Nhân sự bổ sung</td><td><span class="tag tag-purple">Scored (15)</span></td><td>Giảm điểm</td><td>TCDG tr.17</td></tr>
+            <tr><td><span class="cat-tag cat-S">S</span></td><td>REQ-009</td><td>ISO / chứng chỉ</td><td><span class="tag tag-purple">Scored (15)</span></td><td>Giảm điểm</td><td>TCDG tr.18</td></tr>
+            <tr><td><span class="cat-tag cat-A">A</span></td><td>REQ-010</td><td>Đơn dự thầu</td><td><span class="tag tag-gray">Binary</span></td><td>Loại nếu thiếu</td><td>HSMT</td></tr>
+            <tr><td><span class="cat-tag cat-A">A</span></td><td>REQ-011</td><td>Bảo lãnh dự thầu 300 triệu</td><td><span class="tag tag-gray">Binary</span></td><td>Loại nếu thiếu</td><td>E-BDL tr.4</td></tr>
+            <tr><td><span class="cat-tag cat-A">A</span></td><td>REQ-012</td><td>Thư ủy quyền</td><td><span class="tag tag-gray">Binary</span></td><td>Loại nếu thiếu</td><td>HSMT</td></tr>
+            <tr><td><span class="cat-tag cat-A">A</span></td><td>REQ-013</td><td>Cam kết nhân sự</td><td><span class="tag tag-gray">Binary</span></td><td>Loại nếu thiếu</td><td>HSMT</td></tr>
+            <tr><td><span class="cat-tag cat-C">C</span></td><td>REQ-014</td><td>Thực hiện 120 ngày</td><td><span class="tag tag-orange">Risk: low</span></td><td>Rủi ro HĐ</td><td>E-ĐKCT</td></tr>
+            <tr><td><span class="cat-tag cat-C">C</span></td><td>REQ-015</td><td>Bảo hành 24 tháng</td><td><span class="tag tag-orange">Risk: medium</span></td><td>Rủi ro HĐ</td><td>E-ĐKCT</td></tr>
+            <tr><td><span class="cat-tag cat-C">C</span></td><td>REQ-016</td><td>Phạt 0.1%/ngày max 10%</td><td><span class="tag tag-orange">Risk: medium</span></td><td>Rủi ro HĐ</td><td>E-ĐKCT</td></tr>
+            <tr><td><span class="cat-tag cat-$">$</span></td><td>REQ-017</td><td>BCTC 2025 đã kiểm toán</td><td><span class="tag tag-green">Binary</span></td><td>Loại hồ sơ</td><td>TCDG tr.12</td></tr>
+            <tr><td><span class="cat-tag cat-$">$</span></td><td>REQ-018</td><td>Giá dự thầu ≤ giá gói thầu</td><td><span class="tag tag-green">Binary</span></td><td>Loại hồ sơ</td><td>E-BDL</td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top:12px;font-size:12px;color:var(--gray-500)">
+          Tổng: 18 yêu cầu • Bắt buộc đạt/không đạt: 12 • Chấm điểm: 4 (tổng 100, tối thiểu 70) • Đánh giá rủi ro: 3 • Cần làm rõ: 2
+        </div>
+      </div>
+
+      <!-- Ambiguity Flags -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Ambiguity Flags — Điểm cần làm rõ</div>
+        </div>
+        <div class="callout callout-warning" style="margin-bottom:8px">
+          <span class="callout-icon" style="color:var(--warning)">!</span>
+          <div>
+            <strong>AMB-001</strong> (liên quan REQ-003): "Giá trị hợp đồng" chưa rõ là giá trị toàn bộ HĐ hay giá trị phần công việc tương tự.<br>
+            <span style="font-size:11px;color:var(--gray-500)">Khuyến nghị: gửi văn bản làm rõ cho bên mời thầu</span>
+          </div>
+        </div>
+        <div class="callout callout-warning">
+          <span class="callout-icon" style="color:var(--warning)">!</span>
+          <div>
+            <strong>AMB-002</strong> (liên quan REQ-003): Phạm vi "tương tự" chưa được define rõ — thiết bị mạng LAN hay bao gồm cả WAN, security?<br>
+            <span style="font-size:11px;color:var(--gray-500)">Khuyến nghị: xác minh phạm vi trước khi chuẩn bị hồ sơ</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== STAGE 2: VERIFY ==================== -->
+    <div class="page" id="page-verify">
+
+      <!-- Module 2.1: Enterprise Capability Intelligence -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Hồ sơ năng lực doanh nghiệp</div>
+            <div class="card-subtitle">Upload tài liệu, nhập trực tiếp hoặc đồng bộ từ hệ thống nội bộ — AI trích xuất và tổ chức tự động</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0">
+            <button class="btn btn-outline btn-sm" onclick="document.getElementById('connectorPanel').style.display=document.getElementById('connectorPanel').style.display==='none'?'block':'none'">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>Kết nối hệ thống</button>
+            <button class="btn btn-primary btn-sm" onclick="this.textContent='Đang tìm kiếm...';setTimeout(()=>{this.textContent='✓ 23 bằng chứng phù hợp cho GT-001';this.classList.remove('btn-primary');this.classList.add('btn-success')},1500)">Đối chiếu năng lực — GT-001</button>
+          </div>
+        </div>
+
+        <!-- Connector Panel -->
+        <div id="connectorPanel" style="display:none;margin-bottom:16px">
+          <div style="padding:16px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+              <div>
+                <div style="font-size:13px;font-weight:700">Nguồn dữ liệu đã kết nối</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:2px">Đồng bộ tự động từ hệ thống nội bộ doanh nghiệp</div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="document.getElementById('addConnectorForm').style.display=document.getElementById('addConnectorForm').style.display==='none'?'block':'none'">+ Thêm kết nối</button>
+            </div>
+
+            <!-- Add connector form -->
+            <div id="addConnectorForm" style="display:none;margin-bottom:14px;padding:14px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+              <div style="font-size:12px;font-weight:600;margin-bottom:10px">Thêm kết nối mới</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+                <div>
+                  <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Loại hệ thống</label>
+                  <select id="connectorType" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px" onchange="updateConnectorGroups()">
+                    <option value="">— Chọn —</option>
+                    <option value="erp">ERP (SAP, Oracle, Bravo…)</option>
+                    <option value="accounting">Kế toán (MISA, 1C…)</option>
+                    <option value="hrms">HRMS (FastWork, Base.vn…)</option>
+                    <option value="asset">Quản lý tài sản</option>
+                    <option value="custom">Custom API</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Tên hệ thống</label>
+                  <input id="connectorName" placeholder="VD: SAP ERP nội bộ" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px">
+                </div>
+                <div>
+                  <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">URL endpoint</label>
+                  <input placeholder="https://erp.company.com/api/v1" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px">
+                </div>
+                <div>
+                  <label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Xác thực</label>
+                  <select style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px">
+                    <option>API Key</option>
+                    <option>OAuth 2.0</option>
+                    <option>Basic Auth</option>
+                    <option>Bearer Token</option>
+                  </select>
+                </div>
+              </div>
+              <div style="margin-bottom:10px">
+                <label style="font-size:11px;font-weight:600;display:block;margin-bottom:4px">Nhóm dữ liệu cung cấp</label>
+                <div id="connectorGroupCheckboxes" style="display:flex;gap:8px;flex-wrap:wrap">
+                  <label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="cg1"> Hợp đồng</label>
+                  <label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="cg2"> Nhân sự</label>
+                  <label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="cg3"> Tài chính</label>
+                  <label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="cg4"> Chứng chỉ</label>
+                  <label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="cg5"> Thiết bị</label>
+                  <label style="font-size:11px;display:flex;align-items:center;gap:3px"><input type="checkbox" id="cg6"> Đối tác</label>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-outline btn-sm" onclick="testConnector(this)">Test kết nối</button>
+                <button class="btn btn-primary btn-sm" onclick="addConnector()">Lưu kết nối</button>
+                <button class="btn btn-outline btn-sm" onclick="this.closest('#addConnectorForm').style.display='none'">Hủy</button>
+              </div>
+            </div>
+
+            <!-- Connected sources list -->
+            <div id="connectorList">
+              <div class="connector-row" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:6px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:34px;height:34px;border-radius:8px;background:var(--primary-light);display:flex;align-items:center;justify-content:center">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  </div>
+                  <div>
+                    <div style="font-size:13px;font-weight:600">SAP ERP</div>
+                    <div style="font-size:11px;color:var(--gray-500)">Đồng bộ mỗi ngày 06:00 • Lần gần nhất: 25/12/2026</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="tag tag-blue" style="font-size:10px">Hợp đồng</span>
+                  <span class="tag tag-blue" style="font-size:10px">Tài chính</span>
+                  <span class="tag tag-blue" style="font-size:10px">Thiết bị</span>
+                  <span class="tag tag-green" style="font-size:10px">✓ Đã kết nối</span>
+                  <button class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:10px" onclick="showToast('Đang đồng bộ dữ liệu từ SAP ERP...')">Đồng bộ</button>
+                </div>
+              </div>
+              <div class="connector-row" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:6px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:34px;height:34px;border-radius:8px;background:#e8f5e9;display:flex;align-items:center;justify-content:center">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#43a047" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  </div>
+                  <div>
+                    <div style="font-size:13px;font-weight:600">MISA Kế toán</div>
+                    <div style="font-size:11px;color:var(--gray-500)">Đồng bộ mỗi tuần • Lần gần nhất: 23/12/2026</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="tag tag-blue" style="font-size:10px">Tài chính</span>
+                  <span class="tag tag-green" style="font-size:10px">✓ Đã kết nối</span>
+                  <button class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:10px" onclick="showToast('Đang đồng bộ dữ liệu từ MISA...')">Đồng bộ</button>
+                </div>
+              </div>
+              <div class="connector-row" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:white;border-radius:var(--radius-sm);border:1px solid var(--warning-light);margin-bottom:6px">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div style="width:34px;height:34px;border-radius:8px;background:var(--warning-light);display:flex;align-items:center;justify-content:center">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+                  </div>
+                  <div>
+                    <div style="font-size:13px;font-weight:600">FastWork HR</div>
+                    <div style="font-size:11px;color:var(--warning)">⚠ Lỗi xác thực — API key hết hạn</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="tag tag-blue" style="font-size:10px">Nhân sự</span>
+                  <span class="tag tag-blue" style="font-size:10px">Chứng chỉ</span>
+                  <span class="tag tag-yellow" style="font-size:10px">⚠ Lỗi</span>
+                  <button class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:10px" onclick="showToast('Mở cấu hình để cập nhật API key')">Cấu hình</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Source priority -->
+            <div style="margin-top:10px;padding:10px 12px;background:white;border-radius:var(--radius-sm);border:1px dashed var(--gray-300)">
+              <div style="font-size:11px;font-weight:600;margin-bottom:6px;color:var(--gray-600)">Thứ tự ưu tiên khi trùng nguồn</div>
+              <div style="display:flex;align-items:center;gap:6px;font-size:12px">
+                <span style="background:var(--primary-light);color:var(--primary);padding:3px 10px;border-radius:12px;font-weight:600;font-size:11px">1. Hệ thống nội bộ</span>
+                <span style="color:var(--gray-400)">→</span>
+                <span style="background:var(--gray-100);color:var(--gray-600);padding:3px 10px;border-radius:12px;font-weight:600;font-size:11px">2. Upload tài liệu</span>
+                <span style="color:var(--gray-400)">→</span>
+                <span style="background:var(--gray-100);color:var(--gray-600);padding:3px 10px;border-radius:12px;font-weight:600;font-size:11px">3. Nhập thủ công</span>
+                <button class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:10px;margin-left:auto" onclick="showToast('Mở cài đặt ưu tiên nguồn dữ liệu')">Thay đổi</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 capability tabs -->
+        <div class="tab-btns" style="overflow-x:auto">
+          <button class="tab-btn active" onclick="switchTab(this,'capContracts')">Hợp đồng tương tự</button>
+          <button class="tab-btn" onclick="switchTab(this,'capPersonnel')">Nhân sự chủ chốt</button>
+          <button class="tab-btn" onclick="switchTab(this,'capFinancial')">Tài chính</button>
+          <button class="tab-btn" onclick="switchTab(this,'capCerts')">Chứng chỉ</button>
+          <button class="tab-btn" onclick="switchTab(this,'capEquipment')">Thiết bị</button>
+          <button class="tab-btn" onclick="switchTab(this,'capPartners')">Đối tác / Thầu phụ</button>
+        </div>
+
+        <!-- Tab 1: Hợp đồng tương tự -->
+        <div class="tab-content active" id="capContracts">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div style="font-size:12px;color:var(--gray-500)">2 hợp đồng đã nhập • 1 đang chờ xác minh</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="document.getElementById('capContractUpload').style.display=document.getElementById('capContractUpload').style.display==='none'?'block':'none'">Upload tài liệu</button>
+              <button class="btn btn-primary btn-sm" onclick="document.getElementById('capContractForm').style.display=document.getElementById('capContractForm').style.display==='none'?'block':'none'">+ Nhập thủ công</button>
+            </div>
+          </div>
+          <!-- Upload area (hidden by default) -->
+          <div id="capContractUpload" style="display:none;margin-bottom:14px">
+            <div class="upload-zone" onclick="simulateUpload(this,'HopDong_MangLAN_BV_X.pdf đã tải lên — AI đang trích xuất...')">
+              <div class="upload-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+              <div class="upload-text">Kéo thả <strong>hợp đồng, biên bản nghiệm thu, thanh lý</strong></div>
+              <div style="font-size:11px;color:var(--gray-400);margin-top:3px">AI tự trích xuất: tên HĐ, giá trị, phạm vi, ngày ký, nghiệm thu</div>
+            </div>
+          </div>
+          <!-- Manual form (hidden by default) -->
+          <div id="capContractForm" style="display:none;margin-bottom:14px;padding:14px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:12px;font-weight:600;margin-bottom:10px">Thêm hợp đồng tương tự</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Tên hợp đồng / Dự án</label><input placeholder="VD: Cung cấp thiết bị mạng LAN cho BV X" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Số hợp đồng</label><input placeholder="VD: 2024-ABC-001" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Giá trị (VNĐ)</label><input placeholder="12,300,000,000" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Phạm vi công việc</label><input placeholder="Cung cấp, lắp đặt thiết bị mạng LAN 500+ ports" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Chủ đầu tư / Bên A</label><input placeholder="Bệnh viện Đa khoa X" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Ngày nghiệm thu</label><input type="date" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+            </div>
+            <div style="margin-top:8px"><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Đính kèm tài liệu chứng minh (tùy chọn)</label><input type="file" style="font-size:11px" multiple></div>
+            <div style="margin-top:10px;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="showToast('Đã thêm hợp đồng tương tự');this.closest('#capContractForm').style.display='none'">Lưu</button><button class="btn btn-outline btn-sm" onclick="this.closest('#capContractForm').style.display='none'">Hủy</button></div>
+          </div>
+          <!-- Existing data -->
+          <table>
+            <thead><tr><th>Hợp đồng</th><th>Giá trị</th><th>Phạm vi</th><th>Nghiệm thu</th><th>Nguồn</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td><strong>HĐ #2024-ABC</strong><br><span style="font-size:11px;color:var(--gray-500)">Mạng LAN Bệnh viện X</span></td><td>12.3 tỷ</td><td>Cung cấp, lắp đặt thiết bị mạng LAN 500+ ports</td><td>15/08/2024</td><td><span style="font-size:10px;color:var(--primary)">SAP ERP</span></td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>HĐ #2023-DEF</strong><br><span style="font-size:11px;color:var(--gray-500)">WAN Sở Giáo dục</span></td><td>15.1 tỷ</td><td>Mạng WAN kết nối 42 trường học</td><td>20/03/2024</td><td><span style="font-size:10px;color:var(--primary)">SAP ERP</span></td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>HĐ #2023-GHI</strong><br><span style="font-size:11px;color:var(--gray-500)">Tích hợp API Ngân hàng Y</span></td><td>8.5 tỷ</td><td>Tích hợp API thanh toán, chuyển khoản</td><td>10/11/2023</td><td><span style="font-size:10px;color:var(--gray-500)">Nhập tay</span></td><td><span class="tag tag-yellow">Pending</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 2: Nhân sự chủ chốt -->
+        <div class="tab-content" id="capPersonnel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div style="font-size:12px;color:var(--gray-500)">5 nhân sự đã nhập • 1 chứng chỉ sắp hết hạn</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="document.getElementById('capPersonnelUpload').style.display=document.getElementById('capPersonnelUpload').style.display==='none'?'block':'none'">Upload CV / Chứng chỉ</button>
+              <button class="btn btn-primary btn-sm" onclick="document.getElementById('capPersonnelForm').style.display=document.getElementById('capPersonnelForm').style.display==='none'?'block':'none'">+ Thêm nhân sự</button>
+            </div>
+          </div>
+          <div id="capPersonnelUpload" style="display:none;margin-bottom:14px">
+            <div class="upload-zone" onclick="simulateUpload(this,'3 file CV đã tải lên — AI đang trích xuất thông tin nhân sự...')">
+              <div class="upload-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+              <div class="upload-text">Kéo thả <strong>CV, bản scan chứng chỉ, quyết định bổ nhiệm</strong></div>
+              <div style="font-size:11px;color:var(--gray-400);margin-top:3px">AI tự trích xuất: họ tên, chức vụ, chứng chỉ, năm kinh nghiệm</div>
+            </div>
+          </div>
+          <div id="capPersonnelForm" style="display:none;margin-bottom:14px;padding:14px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:12px;font-weight:600;margin-bottom:10px">Thêm nhân sự chủ chốt</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Họ và tên</label><input placeholder="Nguyễn Văn A" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Vị trí dự kiến</label><select style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>Chủ nhiệm dự án</option><option>Kỹ sư mạng</option><option>Kỹ sư hệ thống</option><option>Kỹ sư bảo mật</option><option>Chuyên viên triển khai</option></select></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Năm kinh nghiệm</label><input type="number" value="5" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Chứng chỉ</label><input placeholder="CCNP, PMP, CISSP..." style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Ngày hết hạn chứng chỉ</label><input type="date" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Đính kèm CV</label><input type="file" style="font-size:11px"></div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="showToast('Đã thêm nhân sự');this.closest('#capPersonnelForm').style.display='none'">Lưu</button><button class="btn btn-outline btn-sm" onclick="this.closest('#capPersonnelForm').style.display='none'">Hủy</button></div>
+          </div>
+          <table>
+            <thead><tr><th>Họ tên</th><th>Vị trí</th><th>Chứng chỉ</th><th>Kinh nghiệm</th><th>Hết hạn CC</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Nguyễn Văn A</strong></td><td>Chủ nhiệm DA</td><td><span class="tag tag-blue">CCNP R&S</span> <span class="tag tag-blue">PMP</span></td><td>7 năm</td><td>15/02/2027</td><td><span class="tag tag-yellow">CC sắp hết hạn</span></td></tr>
+              <tr><td><strong>Trần Thị B</strong></td><td>KS mạng</td><td><span class="tag tag-blue">CCNP Security</span></td><td>5 năm</td><td>20/08/2027</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Lê Văn C</strong></td><td>KS mạng</td><td><span class="tag tag-blue">CCNA</span></td><td>3 năm</td><td>10/06/2027</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Phạm Thị D</strong></td><td>Triển khai</td><td><span class="tag tag-gray">—</span></td><td>4 năm</td><td>—</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Hoàng Văn E</strong></td><td>KS hệ thống</td><td><span class="tag tag-blue">CCNA</span></td><td>2 năm</td><td>15/12/2027</td><td><span class="tag tag-green">Verified</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 3: Tài chính -->
+        <div class="tab-content" id="capFinancial">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div style="font-size:12px;color:var(--gray-500)">BCTC 2025 đã có • Vốn CSH: 8.2 tỷ</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="document.getElementById('capFinUpload').style.display=document.getElementById('capFinUpload').style.display==='none'?'block':'none'">Upload BCTC</button>
+              <button class="btn btn-primary btn-sm" onclick="document.getElementById('capFinForm').style.display=document.getElementById('capFinForm').style.display==='none'?'block':'none'">+ Nhập số liệu</button>
+            </div>
+          </div>
+          <div id="capFinUpload" style="display:none;margin-bottom:14px">
+            <div class="upload-zone" onclick="simulateUpload(this,'BCTC_2025_KiemToan.pdf đã tải lên — AI đang trích xuất số liệu tài chính...')">
+              <div class="upload-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+              <div class="upload-text">Kéo thả <strong>BCTC đã kiểm toán, xác nhận vốn, giấy nộp thuế</strong></div>
+            </div>
+          </div>
+          <div id="capFinForm" style="display:none;margin-bottom:14px;padding:14px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:12px;font-weight:600;margin-bottom:10px">Nhập số liệu tài chính</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Năm BCTC</label><select style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>2025</option><option>2024</option><option>2023</option></select></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Vốn chủ sở hữu (VNĐ)</label><input placeholder="8,200,000,000" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Doanh thu năm (VNĐ)</label><input placeholder="45,000,000,000" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Đã kiểm toán?</label><select style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"><option>Đã kiểm toán</option><option>Chưa kiểm toán</option></select></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Đơn vị kiểm toán</label><input placeholder="Deloitte, KPMG, PwC..." style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Đính kèm BCTC</label><input type="file" style="font-size:11px"></div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="showToast('Đã lưu số liệu tài chính');this.closest('#capFinForm').style.display='none'">Lưu</button><button class="btn btn-outline btn-sm" onclick="this.closest('#capFinForm').style.display='none'">Hủy</button></div>
+          </div>
+          <table>
+            <thead><tr><th>Năm</th><th>Vốn CSH</th><th>Doanh thu</th><th>Kiểm toán</th><th>Nguồn</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td><strong>2025</strong></td><td>8,200,000,000</td><td>45,200,000,000</td><td>Deloitte Vietnam</td><td><span style="font-size:10px;color:#43a047">MISA</span></td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td>2024</td><td>7,100,000,000</td><td>38,500,000,000</td><td>Deloitte Vietnam</td><td><span style="font-size:10px;color:#43a047">MISA</span></td><td><span class="tag tag-green">Verified</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 4: Chứng chỉ -->
+        <div class="tab-content" id="capCerts">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div style="font-size:12px;color:var(--gray-500)">3 chứng chỉ đã có • 1 đang thiếu (ISO 27001)</div>
+            <button class="btn btn-primary btn-sm" onclick="document.getElementById('capCertForm').style.display=document.getElementById('capCertForm').style.display==='none'?'block':'none'">+ Thêm chứng chỉ</button>
+          </div>
+          <div id="capCertForm" style="display:none;margin-bottom:14px;padding:14px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Tên chứng chỉ</label><input placeholder="ISO 27001" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Tổ chức cấp</label><input placeholder="TUV Rheinland" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">Ngày hết hạn</label><input type="date" style="width:100%;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;font-size:12px"></div>
+              <div><label style="font-size:11px;font-weight:600;display:block;margin-bottom:2px">File scan</label><input type="file" style="font-size:11px"></div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:6px"><button class="btn btn-primary btn-sm" onclick="showToast('Đã thêm chứng chỉ');this.closest('#capCertForm').style.display='none'">Lưu</button><button class="btn btn-outline btn-sm" onclick="this.closest('#capCertForm').style.display='none'">Hủy</button></div>
+          </div>
+          <table>
+            <thead><tr><th>Chứng chỉ</th><th>Tổ chức cấp</th><th>Hiệu lực</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td><strong>ISO 9001:2015</strong></td><td>TUV Rheinland</td><td>12/2024 → 12/2027</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Cisco Gold Partner</strong></td><td>Cisco Systems</td><td>01/2025 → 01/2027</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Giấy phép kinh doanh CNTT</strong></td><td>Sở KH&ĐT Hà Nội</td><td>Không thời hạn</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr style="background:var(--danger-light)"><td><strong>ISO 27001</strong></td><td>—</td><td>—</td><td><span class="tag tag-red">Chưa có</span></td></tr>
+            </tbody>
+          </table>
+          <div class="callout callout-warning" style="margin-top:8px"><span class="callout-icon" style="color:var(--warning)">!</span><div style="font-size:12px">ISO 27001 là yêu cầu chấm điểm (REQ-009, 15 điểm) — thiếu chứng chỉ này sẽ mất 15/100 điểm kỹ thuật.</div></div>
+        </div>
+
+        <!-- Tab 5: Thiết bị -->
+        <div class="tab-content" id="capEquipment">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div style="font-size:12px;color:var(--gray-500)">4 thiết bị đã khai báo</div>
+            <button class="btn btn-primary btn-sm" onclick="showToast('Form thêm thiết bị — tương tự các tab khác')">+ Thêm thiết bị</button>
+          </div>
+          <table>
+            <thead><tr><th>Thiết bị</th><th>Số lượng</th><th>Tình trạng</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Fluke Network Analyzer</strong></td><td>2</td><td>Đang hoạt động</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Cisco Console Cable Kit</strong></td><td>5</td><td>Đang hoạt động</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Laptop triển khai</strong></td><td>8</td><td>Đang hoạt động</td><td><span class="tag tag-green">Verified</span></td></tr>
+              <tr><td><strong>Xe chuyên dụng</strong></td><td>2</td><td>Đang hoạt động</td><td><span class="tag tag-green">Verified</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tab 6: Đối tác -->
+        <div class="tab-content" id="capPartners">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div style="font-size:12px;color:var(--gray-500)">2 đối tác • 1 nhà cung cấp thiết bị</div>
+            <button class="btn btn-primary btn-sm" onclick="showToast('Form thêm đối tác — tương tự các tab khác')">+ Thêm đối tác</button>
+          </div>
+          <table>
+            <thead><tr><th>Đối tác</th><th>Loại</th><th>Năng lực</th><th>Lịch sử hợp tác</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Cisco Systems Vietnam</strong></td><td><span class="tag tag-blue">Nhà cung cấp</span></td><td>Thiết bị mạng Catalyst, Meraki</td><td>5 năm, 8 dự án</td><td><span class="tag tag-green">Active</span></td></tr>
+              <tr><td><strong>Công ty Bảo mật ABC</strong></td><td><span class="tag tag-purple">Thầu phụ tiềm năng</span></td><td>ISO 27001, pentest, ATTT</td><td>2 dự án</td><td><span class="tag tag-yellow">Đang liên hệ</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3-Layer Evidence Matching -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Đối chiếu năng lực — GT-001</div>
+            <div class="card-subtitle">Đánh giá bằng chứng qua 3 tiêu chí: Liên quan → Hợp lệ → Đáp ứng yêu cầu</div>
+          </div>
+        </div>
+        <!-- 3-layer explanation moved to AI Methodology page -->
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Yêu cầu</th><th>Bằng chứng</th><th>Relevance</th><th>Validity</th><th>Compliance</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>REQ-003:</strong> HĐ tương tự ≥ 10 tỷ × 2<br><span style="font-size:10px;color:var(--warning)">AMB-001, AMB-002 chưa làm rõ</span></td>
+                <td>HĐ #2024-ABC (Mạng LAN Bệnh viện X) — 12.3 tỷ<br>HĐ #2023-DEF (WAN Sở GD) — 15.1 tỷ</td>
+                <td><span class="tag tag-green">High (0.92)</span></td>
+                <td><span class="tag tag-yellow">Cần làm rõ</span></td>
+                <td><span class="tag tag-yellow">Likely compliant</span></td>
+              </tr>
+              <tr>
+                <td><strong>REQ-004:</strong> CCNA/CCNP ≥ 3 người</td>
+                <td>Nguyễn Văn A (CCNP), Trần Thị B (CCNA), Lê Văn C (CCNA)</td>
+                <td><span class="tag tag-green">High (0.95)</span></td>
+                <td><span class="tag tag-yellow">Pending</span></td>
+                <td><span class="tag tag-yellow">Likely compliant</span></td>
+              </tr>
+              <tr>
+                <td><strong>REQ-005:</strong> Vốn CSH ≥ 5 tỷ</td>
+                <td>BCTC 2025 — Vốn CSH: 8.2 tỷ</td>
+                <td><span class="tag tag-green">High (0.98)</span></td>
+                <td><span class="tag tag-green">Valid</span></td>
+                <td><span class="tag tag-green">Compliant</span></td>
+              </tr>
+              <tr class="row-danger">
+                <td><strong>REQ-009:</strong> ISO 27001</td>
+                <td><em>Không tìm thấy bằng chứng</em></td>
+                <td><span class="tag tag-gray">N/A</span></td>
+                <td><span class="tag tag-gray">N/A</span></td>
+                <td><span class="tag tag-red">No evidence</span></td>
+              </tr>
+              <tr>
+                <td><strong>REQ-006:</strong> Giải pháp kỹ thuật</td>
+                <td>3 dự án tích hợp API ngân hàng</td>
+                <td><span class="tag tag-green">High (0.88)</span></td>
+                <td><span class="tag tag-yellow">Insufficient</span></td>
+                <td><span class="tag tag-red">Non-compliant</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Verification status badges legend -->
+        <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap">
+          <span style="font-size:11px;font-weight:600;color:var(--gray-500)">Status legend:</span>
+          <span class="tag tag-green">Verified</span>
+          <span class="tag tag-yellow">Pending</span>
+          <span class="tag tag-purple">Unverified</span>
+          <span class="tag tag-gray">N/A</span>
+        </div>
+      </div>
+
+      <!-- 4-Axis Readiness -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Đánh giá sẵn sàng dự thầu — GT-001</div>
+            <div class="card-subtitle">Tổng quan 4 tiêu chí: Điều kiện, Năng lực, Nguồn lực, Cạnh tranh</div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="grid-2" style="margin-bottom:16px">
+              <div class="card" style="margin:0;border-left:4px solid var(--success)">
+                <div style="font-size:11px;font-weight:600;color:var(--gray-500)">Điều kiện bắt buộc</div>
+                <div style="font-size:16px;font-weight:800;color:var(--success);margin-top:4px">ĐẠT</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px">ĐKKD, tư cách, tài chính ≥ 5 tỷ</div>
+              </div>
+              <div class="card" style="margin:0;border-left:4px solid var(--warning)">
+                <div style="font-size:11px;font-weight:600;color:var(--gray-500)">Tài liệu chứng minh</div>
+                <div style="font-size:16px;font-weight:800;color:var(--warning);margin-top:4px">CHƯA ĐỦ CĂN CỨ</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Thiếu ISO 27001, cần bổ sung 1 CCNP</div>
+              </div>
+              <div class="card" style="margin:0;border-left:4px solid var(--success)">
+                <div style="font-size:11px;font-weight:600;color:var(--gray-500)">Nguồn lực</div>
+                <div style="font-size:16px;font-weight:800;color:var(--success);margin-top:4px">ĐẠT</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Đủ nhân sự và thời gian chuẩn bị</div>
+              </div>
+              <div class="card" style="margin:0;border-left:4px solid var(--blue)">
+                <div style="font-size:11px;font-weight:600;color:var(--gray-500)">Hiệu quả kinh doanh</div>
+                <div style="font-size:16px;font-weight:800;color:var(--blue);margin-top:4px">CÓ MÂU THUẪN</div>
+                <div style="font-size:11px;color:var(--gray-500);margin-top:4px">Giá trị cao nhưng chưa rõ vị thế cạnh tranh</div>
+              </div>
+            </div>
+            <div class="callout callout-warning">
+              <span class="callout-icon" style="color:var(--warning)">!</span>
+              <div style="font-size:12px">Mỗi trục đánh giá độc lập. Doanh nghiệp cần xem xét từng trục riêng biệt để ra quyết định chính xác.</div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="radarChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recommendation -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Khuyến nghị — GT-001</div>
+        </div>
+        <div class="callout callout-info">
+          <span class="callout-icon" style="color:var(--primary)">i</span>
+          <div>
+            <strong>Khuyến nghị: BID (có điều kiện)</strong><br>
+            <ul style="margin-top:8px;padding-left:16px;font-size:12px">
+              <li>Điều kiện tham gia & nguồn lực: đã xác nhận — đủ điều kiện cơ bản</li>
+              <li><strong>Hành động cần thiết:</strong> Bổ sung chứng chỉ ISO 27001 trước hạn nộp (ảnh hưởng 15 điểm kỹ thuật)</li>
+              <li>Cạnh tranh: chưa đủ dữ liệu để đánh giá vị thế cạnh tranh — cần thu thập thêm thông tin thị trường</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== STAGE 3: DECIDE ==================== -->
+    <div class="page" id="page-decide">
+
+      <!-- Portfolio -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Chọn danh mục gói thầu</div>
+            <div class="card-subtitle">Tối ưu hoá danh mục theo nguồn lực và cơ hội thắng thầu</div>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th style="width:40px"><input type="checkbox" checked onchange="toggleAllPortfolio(this)"></th><th>Gói thầu</th><th>Giá trị</th><th>Khả năng cạnh tranh</th><th>Căn cứ</th><th>Giờ công</th><th>Giá trị kỳ vọng</th></tr></thead>
+          <tbody>
+            <tr><td><input type="checkbox" checked class="portfolio-cb" onchange="updateWhatIf()"></td><td><strong>GT-001</strong> Thiết bị mạng LAN/WAN</td><td>18.5 tỷ</td><td><span class="tag tag-green">Cao</span></td><td style="font-size:11px">Năng lực + lịch sử</td><td>320h</td><td>2.4 tỷ</td></tr>
+            <tr><td><input type="checkbox" checked class="portfolio-cb" onchange="updateWhatIf()"></td><td><strong>GT-003</strong> Hạ tầng CNTT Đà Nẵng</td><td>8.7 tỷ</td><td><span class="tag tag-green">Cao</span></td><td style="font-size:11px">Năng lực + lịch sử</td><td>180h</td><td>1.1 tỷ</td></tr>
+            <tr><td><input type="checkbox" checked class="portfolio-cb" onchange="updateWhatIf()"></td><td><strong>GT-004</strong> Phần mềm nhân sự</td><td>12.3 tỷ</td><td><span class="tag tag-yellow">Trung bình–cao</span></td><td style="font-size:11px">Năng lực phù hợp</td><td>240h</td><td>1.2 tỷ</td></tr>
+            <tr><td><input type="checkbox" class="portfolio-cb" onchange="updateWhatIf()"></td><td><strong>GT-002</strong> Core Banking XYZ</td><td>45.2 tỷ</td><td><span class="tag tag-yellow">Trung bình–cao</span></td><td style="font-size:11px">Đánh giá sơ bộ</td><td>480h</td><td>3.8 tỷ</td></tr>
+            <tr><td><input type="checkbox" class="portfolio-cb" onchange="updateWhatIf()"></td><td><strong>GT-005</strong> An ninh mạng VNPT</td><td>22.1 tỷ</td><td><span class="tag tag-red">Thấp</span></td><td style="font-size:11px">Đánh giá sơ bộ</td><td>360h</td><td>0.8 tỷ</td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout-warning" style="margin-top:12px">
+          <span class="callout-icon" style="color:var(--warning)">!</span>
+          <div style="font-size:12px">Đánh giá khả năng thắng thầu dựa trên phân tích năng lực, yêu cầu HSMT và điều kiện cạnh tranh. Độ chính xác tăng dần khi có thêm dữ liệu lịch sử.</div>
+        </div>
+      </div>
+
+      <!-- What-if Simulator -->
+      <div class="card" style="border:2px solid var(--blue);border-radius:var(--radius)">
+        <div class="card-header">
+          <div class="card-title" style="color:var(--blue)">Mô phỏng kịch bản</div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="slider-group">
+              <label><span>Tổng giờ công khả dụng</span> <strong id="hoursVal">800h</strong></label>
+              <input type="range" min="400" max="1200" value="800" step="50" oninput="document.getElementById('hoursVal').textContent=this.value+'h';updateWhatIf()">
+            </div>
+            <div class="slider-group">
+              <label><span>Điều chỉnh giá (% so với ước tính)</span> <strong id="priceVal">0%</strong></label>
+              <input type="range" min="-15" max="15" value="0" step="1" oninput="document.getElementById('priceVal').textContent=(this.value>0?'+':'')+this.value+'%';updateWhatIf()">
+            </div>
+            <div class="slider-group">
+              <label><span>Nhân sự thuê ngoài</span> <strong id="outsourceVal">0 người</strong></label>
+              <input type="range" min="0" max="10" value="0" step="1" oninput="document.getElementById('outsourceVal').textContent=this.value+' người';updateWhatIf()">
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:12px">Kết quả mô phỏng</div>
+            <div class="grid-2" style="margin-bottom:12px">
+              <div style="text-align:center;padding:12px;background:var(--blue-light);border-radius:var(--radius-sm)">
+                <div style="font-size:11px;color:var(--gray-500)">Gói thầu chọn</div>
+                <div style="font-size:24px;font-weight:800;color:var(--blue)" id="simBids">3</div>
+              </div>
+              <div style="text-align:center;padding:12px;background:var(--success-light);border-radius:var(--radius-sm)">
+                <div style="font-size:11px;color:var(--gray-500)">Giá trị kỳ vọng</div>
+                <div style="font-size:24px;font-weight:800;color:var(--success)" id="simEV">4.7 tỷ</div>
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:4px">Sử dụng nguồn lực</div>
+            <div class="progress-bar" style="margin-bottom:4px"><div class="progress-fill" id="simBar" style="width:92.5%;background:var(--warning)"></div></div>
+            <div style="font-size:11px;color:var(--gray-500)" id="simHours">740h / 800h (92.5%)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scenario Cards -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Kịch bản đề xuất</div>
+        </div>
+        <div class="grid-3">
+          <div class="scenario-card" onclick="selectScenario(this,'conservative')">
+            <div class="sc-label" style="color:var(--blue)">An toàn</div>
+            <div class="sc-title">Ít rủi ro</div>
+            <div class="sc-desc">2 gói — GT-001, GT-003<br>Kỳ vọng: 3.5 tỷ | 500 giờ công<br>Nguồn lực: 62.5%</div>
+          </div>
+          <div class="scenario-card selected" onclick="selectScenario(this,'balanced')">
+            <div class="sc-label" style="color:var(--success)">Cân bằng <span class="ai-badge">AI ★</span></div>
+            <div class="sc-title">Đề xuất</div>
+            <div class="sc-desc">3 gói — GT-001, GT-003, GT-004<br>Kỳ vọng: 4.7 tỷ | 740 giờ công<br>Nguồn lực: 92.5%</div>
+          </div>
+          <div class="scenario-card" onclick="selectScenario(this,'aggressive')">
+            <div class="sc-label" style="color:var(--danger)">Tối đa hoá</div>
+            <div class="sc-title">Rủi ro cao</div>
+            <div class="sc-desc">4 gói — GT-001–004<br>Kỳ vọng: 8.5 tỷ | 1220 giờ công<br>Vượt nguồn lực 52.5%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Explanation -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Phân tích chi tiết</div>
+        </div>
+        <div id="aiExplanation" style="font-size:13px;line-height:1.8;color:var(--gray-700)">
+          <strong>Kịch bản Balanced được AI đề xuất vì:</strong><br>
+          • Chọn 3 gói thầu có khả năng cạnh tranh cao nhất → tối đa hoá giá trị kỳ vọng<br>
+          • Sử dụng 92.5% nguồn lực → hiệu quả cao nhưng không quá tải<br>
+          • GT-002 (Core Banking) bị loại vì: khả năng cạnh tranh trung bình + cần 480h — chiếm quá nhiều nguồn lực, không có kinh nghiệm Core Banking trực tiếp<br>
+          • GT-005 (An ninh mạng) bị loại vì: khả năng cạnh tranh thấp — thiếu chứng chỉ chuyên ngành bảo mật<br>
+          • <em>Phân tích hoàn tất trong 0.3 giây — phương án tối ưu</em>
+        </div>
+      </div>
+
+      <!-- Pricing Intelligence -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Kịch bản giá dự thầu — GT-001</div>
+            <div class="card-subtitle">3 phương án giá dựa trên chi phí doanh nghiệp đã khai báo</div>
+          </div>
+        </div>
+        <div class="callout callout-danger" style="margin-bottom:16px">
+          <span class="callout-icon" style="color:var(--warning)">!</span>
+          <div style="font-size:12px">Kịch bản giá được tính từ dữ liệu chi phí doanh nghiệp đã khai báo. Vui lòng cập nhật chi phí thực tế để có kết quả chính xác hơn.</div>
+        </div>
+        <div class="grid-3">
+          <div class="pricing-col">
+            <div class="pc-name">Competitive</div>
+            <div class="pc-price">16.2 tỷ</div>
+            <div class="pc-desc">Biên LN: 5–8%</div>
+            <ul>
+              <li>Giá sát chi phí + LN mỏng</li>
+              <li>Ưu tiên trúng thầu</li>
+              <li>Rủi ro: lỗ nếu phát sinh</li>
+            </ul>
+          </div>
+          <div class="pricing-col recommended">
+            <div class="pc-name">Balanced ★</div>
+            <div class="pc-price">17.5 tỷ</div>
+            <div class="pc-desc">Biên LN: 12–15%</div>
+            <ul>
+              <li>Cân bằng giá và LN</li>
+              <li>Dự phòng 5% chi phí phát sinh</li>
+              <li>Khuyến nghị cho GT-001</li>
+            </ul>
+          </div>
+          <div class="pricing-col">
+            <div class="pc-name">Profit-first</div>
+            <div class="pc-price">18.3 tỷ</div>
+            <div class="pc-desc">Biên LN: 18–22%</div>
+            <ul>
+              <li>Tối đa hoá lợi nhuận</li>
+              <li>Rủi ro: điểm giá thấp</li>
+              <li>Chỉ khi ít đối thủ</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Human Approval Gate — Duyệt chuẩn bị -->
+      <div class="approval-gate">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px">
+          <span style="font-size:20px;color:var(--success)">✓</span>
+          <div>
+            <div style="font-size:15px;font-weight:700">Phê duyệt chuẩn bị hồ sơ</div>
+            <div style="font-size:12px;color:var(--gray-500)">Cho phép bố trí nhân sự và ngân sách. Chưa phải duyệt nộp — duyệt nộp ở cuối Chuẩn bị hồ sơ.</div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--gray-600);margin-bottom:12px;padding:8px 12px;background:var(--gray-50);border-radius:8px">
+          Danh mục: 3 gói (GT-001, GT-003, GT-004) · 740 giờ công · Giá trị kỳ vọng 4.7 tỷ · Nguồn lực 92.5%
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-success" onclick="this.textContent='Đã duyệt chuẩn bị';this.disabled=true;this.parentElement.querySelectorAll('.btn-outline').forEach(b=>b.disabled=true);showToast('Đã phê duyệt chuẩn bị hồ sơ. Chuyển sang Chuẩn bị hồ sơ.')">Duyệt chuẩn bị</button>
+          <button class="btn btn-outline" style="color:var(--warning);border-color:var(--warning)" onclick="showToast('Tiếp tục có điều kiện — cần bổ sung ISO 27001 và 1 CCNP trước 10/01')">Tiếp tục có điều kiện</button>
+          <button class="btn btn-outline" onclick="showToast('Tạm gác — chờ xem xét lại sau')">Tạm gác</button>
+          <button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="if(confirm('Không tham gia các gói đã chọn?')){this.parentElement.querySelectorAll('.btn').forEach(b=>b.disabled=true);showToast('Đã ghi nhận không tham gia')}">Không tham gia</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== STAGE 4: EXECUTE ==================== -->
+    <div class="page" id="page-execute">
+
+      <!-- Dependency Planning -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Kế hoạch chuẩn bị hồ sơ — GT-001</div>
+            <div class="card-subtitle">Phân công, hạn nội bộ, theo dõi phụ thuộc giữa các tài liệu</div>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Tài liệu</th><th>Dữ liệu đầu vào</th><th>Phụ trách</th><th>Hạn nội bộ</th><th>Tiến độ</th></tr></thead>
+          <tbody>
+            <tr style="cursor:pointer" onclick="toggleDocPanel('docPanel1')">
+              <td><strong>Phân tích HSMT</strong> <span style="font-size:10px;color:var(--primary)">▸ xem</span></td>
+              <td><span class="tag tag-blue" style="font-size:10px">HSMT (upload)</span></td>
+              <td>Nguyễn Văn A</td>
+              <td>25/12/2026</td>
+              <td><div class="progress-bar" style="width:120px"><div class="progress-fill" style="width:100%;background:var(--success)"></div></div> <span style="font-size:11px">100%</span></td>
+            </tr>
+            <tr id="docPanel1" style="display:none">
+              <td colspan="5" style="padding:0">
+                <div style="padding:14px;background:var(--gray-50);border-top:1px solid var(--gray-200)">
+                  <div style="display:flex;gap:12px;align-items:flex-start">
+                    <div style="flex:1">
+                      <div style="font-size:11px;font-weight:600;color:var(--gray-600);margin-bottom:6px">Tài liệu đã có</div>
+                      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:4px">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span style="font-size:12px;flex:1"><strong>PhanTich_HSMT_GT001.pdf</strong></span>
+                        <span style="font-size:10px;color:var(--gray-500)">AI tạo • 25/12/2026</span>
+                        <span class="tag tag-green" style="font-size:10px">Hoàn thành</span>
+                      </div>
+                      <div style="font-size:10px;color:var(--gray-500);margin-top:4px">Trích xuất tự động từ HSMT — 18 yêu cầu, 2 mơ hồ cần làm rõ</div>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <tr style="cursor:pointer" onclick="toggleDocPanel('docPanel2')">
+              <td><strong>Giải pháp kỹ thuật</strong> <span style="font-size:10px;color:var(--primary)">▸ xem</span></td>
+              <td><span class="tag tag-blue" style="font-size:10px">HSMT</span> <span class="tag tag-green" style="font-size:10px">Phân tích</span></td>
+              <td>Trần Thị B</td>
+              <td>02/01/2027</td>
+              <td><div class="progress-bar" style="width:120px"><div class="progress-fill" style="width:65%;background:var(--warning)"></div></div> <span style="font-size:11px">65%</span></td>
+            </tr>
+            <tr id="docPanel2" style="display:none">
+              <td colspan="5" style="padding:0">
+                <div style="padding:14px;background:var(--gray-50);border-top:1px solid var(--gray-200)">
+                  <div style="display:flex;gap:12px;align-items:flex-start">
+                    <div style="flex:1">
+                      <div style="font-size:11px;font-weight:600;color:var(--gray-600);margin-bottom:6px">Tài liệu đã upload</div>
+                      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:4px">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span style="font-size:12px;flex:1"><strong>GiaiPhap_KT_v2.docx</strong></span>
+                        <span style="font-size:10px;color:var(--gray-500)">Trần Thị B • 24/12/2026</span>
+                        <span class="tag tag-yellow" style="font-size:10px">Bản nháp 2</span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:4px;opacity:0.6">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span style="font-size:12px;flex:1">GiaiPhap_KT_v1.docx</span>
+                        <span style="font-size:10px;color:var(--gray-500)">22/12/2026</span>
+                        <span class="tag tag-gray" style="font-size:10px">Phiên bản cũ</span>
+                      </div>
+                    </div>
+                    <div style="flex-shrink:0;display:flex;flex-direction:column;gap:6px">
+                      <div class="upload-zone" style="padding:12px 16px;min-width:160px" onclick="simulateUpload(this,'GiaiPhap_KT_v3.docx đã tải lên — AI đang kiểm tra chéo...')">
+                        <div style="text-align:center">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5" style="margin-bottom:2px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                          <div class="upload-text" style="font-size:11px">Upload bản mới</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="showToast('AI đang tạo bản nháp giải pháp kỹ thuật từ phân tích HSMT...')">AI đề xuất bản nháp</button>
+                    </div>
+                  </div>
+                  <div class="callout callout-info" style="margin-top:8px;margin-bottom:0"><span class="callout-icon" style="color:var(--primary);font-size:12px">i</span><div style="font-size:11px"><strong>QA tự động:</strong> Mỗi khi upload bản mới, hệ thống tự kiểm tra chéo với HSMT và dữ liệu năng lực. Kết quả hiện ở mục "Kiểm tra chéo tài liệu" bên dưới.</div></div>
+                </div>
+              </td>
+            </tr>
+            <tr style="cursor:pointer" onclick="toggleDocPanel('docPanel3')">
+              <td><strong>Hồ sơ năng lực</strong> <span style="font-size:10px;color:var(--primary)">▸ xem</span></td>
+              <td><span class="tag tag-purple" style="font-size:10px">HSNL (SAP, nhập tay)</span></td>
+              <td>Lê Văn C</td>
+              <td>03/01/2027</td>
+              <td><div class="progress-bar" style="width:120px"><div class="progress-fill" style="width:80%;background:var(--blue)"></div></div> <span style="font-size:11px">80%</span></td>
+            </tr>
+            <tr id="docPanel3" style="display:none">
+              <td colspan="5" style="padding:0">
+                <div style="padding:14px;background:var(--gray-50);border-top:1px solid var(--gray-200)">
+                  <div style="display:flex;gap:12px;align-items:flex-start">
+                    <div style="flex:1">
+                      <div style="font-size:11px;font-weight:600;color:var(--gray-600);margin-bottom:6px">Tài liệu — tự động tổng hợp từ dữ liệu năng lực</div>
+                      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:4px">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span style="font-size:12px;flex:1"><strong>HSNL_GT001_auto.pdf</strong></span>
+                        <span style="font-size:10px;color:var(--gray-500)">AI tạo từ SAP ERP + nhập tay</span>
+                        <span class="tag tag-blue" style="font-size:10px">80% hoàn thành</span>
+                      </div>
+                      <div style="font-size:10px;color:var(--gray-500);margin-top:4px">Tự động lắp ghép: 3 HĐ tương tự, 5 nhân sự, BCTC 2025, 3 chứng chỉ. <strong style="color:var(--warning)">Thiếu: ISO 27001.</strong></div>
+                    </div>
+                    <div style="flex-shrink:0">
+                      <div class="upload-zone" style="padding:12px 16px;min-width:160px" onclick="simulateUpload(this,'Tài liệu bổ sung đã tải lên — cập nhật HSNL...')">
+                        <div style="text-align:center">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5" style="margin-bottom:2px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                          <div class="upload-text" style="font-size:11px">Bổ sung tài liệu</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <tr style="cursor:pointer" onclick="toggleDocPanel('docPanel4')">
+              <td><strong>Bảng giá dự thầu</strong> <span style="font-size:10px;color:var(--primary)">▸ xem</span></td>
+              <td><span class="tag tag-orange" style="font-size:10px">Giải pháp KT</span> <span class="tag tag-orange" style="font-size:10px">Chi phí DN</span></td>
+              <td>Phạm Văn D</td>
+              <td>08/01/2027</td>
+              <td><div class="progress-bar" style="width:120px"><div class="progress-fill" style="width:30%;background:var(--warning)"></div></div> <span style="font-size:11px">30%</span></td>
+            </tr>
+            <tr id="docPanel4" style="display:none">
+              <td colspan="5" style="padding:0">
+                <div style="padding:14px;background:var(--gray-50);border-top:1px solid var(--gray-200)">
+                  <div style="display:flex;gap:12px;align-items:flex-start">
+                    <div style="flex:1">
+                      <div style="font-size:11px;font-weight:600;color:var(--gray-600);margin-bottom:6px">Chờ giải pháp kỹ thuật hoàn thành</div>
+                      <div style="font-size:11px;color:var(--gray-600)">Bảng giá phụ thuộc vào danh mục thiết bị trong giải pháp KT (đang 65%). Khi giải pháp KT hoàn thành, AI sẽ tự đề xuất bảng giá dựa trên chi phí doanh nghiệp đã khai báo.</div>
+                    </div>
+                    <div style="flex-shrink:0;display:flex;flex-direction:column;gap:6px">
+                      <div class="upload-zone" style="padding:12px 16px;min-width:160px" onclick="simulateUpload(this,'BangGia_v1.xlsx đã tải lên')">
+                        <div style="text-align:center">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5" style="margin-bottom:2px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                          <div class="upload-text" style="font-size:11px">Upload bảng giá</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-outline btn-sm" style="font-size:10px;opacity:0.5" disabled>AI đề xuất (chờ GPKT)</button>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+            <tr style="cursor:pointer" onclick="toggleDocPanel('docPanel5')">
+              <td><strong>Đơn dự thầu + biểu mẫu</strong> <span style="font-size:10px;color:var(--primary)">▸ xem</span></td>
+              <td><span class="tag tag-gray" style="font-size:10px">Bảng giá</span> <span class="tag tag-gray" style="font-size:10px">HSNL</span></td>
+              <td>Nguyễn Văn A</td>
+              <td>10/01/2027</td>
+              <td><div class="progress-bar" style="width:120px"><div class="progress-fill" style="width:0%;background:var(--gray-300)"></div></div> <span style="font-size:11px">0%</span></td>
+            </tr>
+            <tr id="docPanel5" style="display:none">
+              <td colspan="5" style="padding:0">
+                <div style="padding:14px;background:var(--gray-50);border-top:1px solid var(--gray-200)">
+                  <div style="display:flex;gap:12px;align-items:flex-start">
+                    <div style="flex:1">
+                      <div style="font-size:11px;font-weight:600;color:var(--gray-600);margin-bottom:6px">Chưa bắt đầu — chờ bảng giá & HSNL</div>
+                      <div style="font-size:11px;color:var(--gray-600)">Đơn dự thầu, thư ủy quyền, cam kết nhân sự sẽ được AI điền sẵn từ dữ liệu doanh nghiệp + giá trị bảng giá. Người dùng kiểm tra và ký.</div>
+                    </div>
+                    <div style="flex-shrink:0">
+                      <button class="btn btn-outline btn-sm" style="font-size:10px;opacity:0.5" disabled>AI điền biểu mẫu (chờ dữ liệu)</button>
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <!-- Cross-document QA -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Kiểm tra chéo tài liệu</div>
+              <div class="card-subtitle">So sánh nội dung giữa các nguồn để phát hiện mâu thuẫn</div>
+            </div>
+          </div>
+
+          <!-- Data sources for QA -->
+          <div style="margin-bottom:14px;padding:10px 12px;background:var(--gray-50);border-radius:var(--radius-sm);border:1px solid var(--gray-200)">
+            <div style="font-size:11px;font-weight:600;color:var(--gray-600);margin-bottom:6px">Nguồn dữ liệu đối chiếu</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span style="font-size:10px;padding:3px 8px;border-radius:10px;background:var(--primary-light);color:var(--primary);font-weight:600">HSMT gói GT-001</span>
+              <span style="font-size:10px;padding:3px 8px;border-radius:10px;background:#e8f5e9;color:#2e7d32;font-weight:600">Hồ sơ năng lực (SAP, MISA)</span>
+              <span style="font-size:10px;padding:3px 8px;border-radius:10px;background:var(--warning-light);color:var(--warning);font-weight:600">Tài liệu đang soạn</span>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;font-size:11px">
+            <span class="tag tag-blue">Trích dẫn số liệu</span>
+            <span class="tag tag-blue">Thông tin thực thể</span>
+            <span class="tag tag-blue">Thời hạn hiệu lực</span>
+            <span class="tag tag-blue">Độ phủ yêu cầu</span>
+            <span class="tag tag-blue">Biểu mẫu đúng cấu trúc</span>
+          </div>
+
+          <div class="qa-item qa-critical" id="qa-crit-1" style="cursor:pointer" onclick="resolveQA(this)">
+            <div class="qa-dot" style="background:var(--danger)"></div>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600">Sai số liệu</div>
+              <div style="font-size:11px;color:var(--gray-600)">HĐ #2024-ABC trong <strong>bảng kinh nghiệm</strong> ghi 15 tỷ, nhưng <strong>tài liệu chứng minh</strong> (từ SAP ERP) ghi 12.3 tỷ</div>
+              <div style="font-size:10px;color:var(--gray-400);margin-top:2px">Nguồn: Bảng kinh nghiệm tr.2 ↔ HĐ scan #2024-ABC tr.1</div>
+              <div style="font-size:10px;color:var(--primary);margin-top:4px">Click để đánh dấu đã sửa →</div>
+            </div>
+            <span class="tag tag-red">Nghiêm trọng</span>
+          </div>
+          <div class="qa-item qa-warning">
+            <div class="qa-dot" style="background:var(--warning)"></div>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600">Tên không nhất quán</div>
+              <div style="font-size:11px;color:var(--gray-600)"><strong>HSDT</strong> ghi "Bệnh viện X", <strong>biên bản nghiệm thu</strong> ghi "BV Đa khoa X" — cùng dự án nhưng khác tên</div>
+              <div style="font-size:10px;color:var(--gray-400);margin-top:2px">Nguồn: HSDT mục 3.1 ↔ Biên bản NT #2024-ABC</div>
+            </div>
+            <span class="tag tag-yellow">Cảnh báo</span>
+          </div>
+          <div class="qa-item qa-warning">
+            <div class="qa-dot" style="background:var(--warning)"></div>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600">Thời hạn sắp hết</div>
+              <div style="font-size:11px;color:var(--gray-600)">Chứng chỉ CCNP của Nguyễn Văn A hết hạn 15/02/2027 — chỉ còn 1 tháng sau hạn nộp</div>
+              <div style="font-size:10px;color:var(--gray-400);margin-top:2px">Nguồn: Hồ sơ nhân sự ↔ HSMT yêu cầu "còn hiệu lực tại thời điểm mở thầu"</div>
+            </div>
+            <span class="tag tag-yellow">Cảnh báo</span>
+          </div>
+          <div class="qa-item qa-passed">
+            <div class="qa-dot" style="background:var(--success)"></div>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600">Tên doanh nghiệp nhất quán</div>
+              <div style="font-size:11px;color:var(--gray-600)">Đúng trong tất cả tài liệu: HSDT, bảng giá, đơn dự thầu, bảo lãnh</div>
+            </div>
+            <span class="tag tag-green">Đạt</span>
+          </div>
+          <div class="qa-item qa-passed">
+            <div class="qa-dot" style="background:var(--success)"></div>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600">Biểu mẫu đúng cấu trúc</div>
+              <div style="font-size:11px;color:var(--gray-600)">Đơn dự thầu, thư ủy quyền, cam kết nhân sự đúng mẫu HSMT yêu cầu</div>
+            </div>
+            <span class="tag tag-green">Đạt</span>
+          </div>
+          <div class="qa-item qa-unverified">
+            <div class="qa-dot" style="background:var(--purple)"></div>
+            <div style="flex:1">
+              <div style="font-size:12px;font-weight:600">Chưa kiểm tra được</div>
+              <div style="font-size:11px;color:var(--gray-600)">Giải pháp kỹ thuật mới soạn 65% — chưa đủ nội dung để đối chiếu với yêu cầu HSMT</div>
+              <div style="font-size:10px;color:var(--gray-400);margin-top:2px">Sẽ tự kiểm tra khi tài liệu hoàn thành</div>
+            </div>
+            <span class="tag tag-purple">Chờ kiểm tra</span>
+          </div>
+        </div>
+
+        <!-- Timeline + Document Copilot -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Timeline — GT-001</div>
+            </div>
+            <div class="timeline">
+              <div class="timeline-item done">
+                <div style="font-size:12px;font-weight:600">25/12 — Phân tích HSMT</div>
+                <div style="font-size:11px;color:var(--gray-500)">Hoàn thành — 18 yêu cầu trích xuất</div>
+              </div>
+              <div class="timeline-item done">
+                <div style="font-size:12px;font-weight:600">28/12 — Đánh giá năng lực</div>
+                <div style="font-size:11px;color:var(--gray-500)">Hoàn thành — Bid readiness confirmed</div>
+              </div>
+              <div class="timeline-item">
+                <div style="font-size:12px;font-weight:600">02/01 — Giải pháp kỹ thuật</div>
+                <div style="font-size:11px;color:var(--warning)">Đang soạn — 65%</div>
+              </div>
+              <div class="timeline-item">
+                <div style="font-size:12px;font-weight:600">08/01 — Bảng giá</div>
+                <div style="font-size:11px;color:var(--gray-400)">Chờ giải pháp KT</div>
+              </div>
+              <div class="timeline-item">
+                <div style="font-size:12px;font-weight:600">10/01 — Hoàn thiện hồ sơ</div>
+                <div style="font-size:11px;color:var(--gray-400)">Chờ bảng giá</div>
+              </div>
+              <div class="timeline-item">
+                <div style="font-size:12px;font-weight:600;color:var(--danger)">15/01 — DEADLINE NỘP HỒ SƠ</div>
+                <div style="font-size:11px;color:var(--danger)">09:00 AM — Còn 22 ngày</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Document Copilot -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Soạn thảo hồ sơ</div>
+            </div>
+            <div style="background:var(--gray-50);border-radius:var(--radius-sm);padding:14px;font-size:12px;line-height:1.8;margin-bottom:12px">
+              <div style="font-weight:600;margin-bottom:6px">Mẫu — Mô tả kinh nghiệm tương tự:</div>
+              <div style="color:var(--gray-700)">
+                "Công ty X đã thực hiện thành công Hợp đồng số 2024-ABC về việc <em>cung cấp và lắp đặt thiết bị mạng LAN</em> cho Bệnh viện X, giá trị hợp đồng <strong>12.3 tỷ VNĐ</strong>, nghiệm thu ngày 15/08/2024."
+              </div>
+              <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+                <span class="tag tag-green">✓ Verified</span>
+                <span style="font-size:11px;color:var(--gray-400)">Nguồn: HĐ #2024-ABC, tr.1 + Biên bản nghiệm thu tr.3</span>
+              </div>
+            </div>
+            <div class="callout callout-success" style="margin:0">
+              <span class="callout-icon" style="color:var(--success)">✓</span>
+              <div style="font-size:12px">Nội dung được soạn từ dữ liệu doanh nghiệp đã xác minh. Mọi trích dẫn đều kèm nguồn tài liệu gốc — vui lòng kiểm tra trước khi sử dụng.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submission Readiness Gate -->
+      <div class="approval-gate" style="border-color:var(--warning)">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          <span style="font-size:24px"></span>
+          <div>
+            <div style="font-size:15px;font-weight:700">Kiểm tra trước khi nộp</div>
+            <div style="font-size:12px;color:var(--gray-500)">Checklist cuối cùng trước khi nộp — Human approval bắt buộc</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap">
+          <span class="tag tag-red">1 Critical</span>
+          <span class="tag tag-yellow">2 Warnings</span>
+          <span class="tag tag-green">2 Passed</span>
+          <span class="tag tag-purple">1 Unverified</span>
+        </div>
+        <button class="btn btn-success" disabled title="Không thể nộp khi còn Critical issue" id="submitBtn">Xuất báo cáo sẵn sàng (khoá — còn 1 Critical)</button>
+        <div style="font-size:11px;color:var(--gray-500);margin-top:8px">Giải quyết tất cả Critical issues ở mục Kiểm tra chéo tài liệu bên trên để mở khoá. Unverified cần xem xét nhưng không chặn.</div>
+        <div style="font-size:11px;color:var(--gray-500);margin-top:8px">Sửa lỗi Critical → Unverified items cần review → Phê duyệt → Nộp</div>
+      </div>
+    </div>
+
+    <!-- ==================== AI METHODOLOGY ==================== -->
+    <div class="page" id="page-methodology">
+
+      <!-- Relevance Filter Pipeline (moved from Stage 1 UI) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Relevance Filtering Pipeline</div>
+            <div class="card-subtitle">4 bước lọc tự động trước khi phân tích HSMT chi tiết</div>
+          </div>
+        </div>
+        <div class="stepper">
+          <div class="step-item">
+            <div class="step-circle" style="background:var(--danger)">47</div>
+            <div class="step-label">Industry Filter</div>
+            <div class="step-desc">Rule-based — ánh xạ lĩnh vực DN → mã ngành, loại ~80–90% gói không liên quan</div>
+          </div>
+          <div class="step-arrow">→</div>
+          <div class="step-item">
+            <div class="step-circle" style="background:var(--warning)">32</div>
+            <div class="step-label">Business Params</div>
+            <div class="step-desc">Rule engine — lọc theo giá trị, khu vực, deadline, hình thức từ Tender Filter Profile</div>
+          </div>
+          <div class="step-arrow">→</div>
+          <div class="step-item">
+            <div class="step-circle" style="background:var(--blue)">12</div>
+            <div class="step-label">Semantic Scoring</div>
+            <div class="step-desc">Embedding similarity (multilingual-e5) — so sánh mô tả gói thầu vs hồ sơ năng lực DN</div>
+          </div>
+          <div class="step-arrow">→</div>
+          <div class="step-item">
+            <div class="step-circle" style="background:var(--success)">10</div>
+            <div class="step-label">Dedup Detection</div>
+            <div class="step-desc">Entity matching + date logic — phát hiện gói trùng, sửa đổi, hết hạn</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--gray-600)">
+          47 gói thầu thô → <strong style="color:var(--success)">10 gói phù hợp</strong> (loại 79%) — Tiết kiệm ~80% chi phí xử lý LLM bằng rule-based filtering trước
+        </div>
+      </div>
+
+      <!-- Tech Mapping -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Technology Mapping — Đúng công nghệ cho đúng bài toán</div>
+        </div>
+        <table>
+          <thead><tr><th>Module</th><th>Technology</th><th>Rationale</th></tr></thead>
+          <tbody>
+            <tr><td>Tender understanding</td><td><span class="tag tag-blue">LLM</span> <span class="tag tag-gray">OCR</span></td><td>HSMT phi cấu trúc, cần hiểu ngữ cảnh</td></tr>
+            <tr><td>Requirement decomposition</td><td><span class="tag tag-blue">LLM</span> <span class="tag tag-orange">Rule Engine</span></td><td>LLM phân rã, Rule Engine phân loại (7 rules)</td></tr>
+            <tr><td>Evidence matching</td><td><span class="tag tag-purple">RAG</span> <span class="tag tag-green">Knowledge Graph</span> <span class="tag tag-blue">LLM</span></td><td>Semantic search + quan hệ entity + re-rank 3 tầng</td></tr>
+            <tr><td>Eligibility check</td><td><span class="tag tag-orange">Rule Engine</span></td><td>Điều kiện xác định, không cần AI</td></tr>
+            <tr><td>Portfolio optimization</td><td><span class="tag tag-green">OR-Tools</span></td><td>Tối ưu hóa tổ hợp — tìm phương án tối ưu với ràng buộc nguồn lực</td></tr>
+            <tr><td>What-if + giải thích</td><td><span class="tag tag-green">Solver</span> <span class="tag tag-blue">LLM</span></td><td>Thuật toán tính toán, LLM giải thích kết quả</td></tr>
+            <tr><td>Pricing intelligence</td><td><span class="tag tag-orange">Cost Model</span></td><td>Từ dữ liệu chi phí, KHÔNG AI sinh giá</td></tr>
+            <tr><td>Document copilot</td><td><span class="tag tag-blue">LLM</span> <span class="tag tag-purple">RAG</span></td><td>Soạn thảo evidence-based từ dữ liệu xác minh</td></tr>
+            <tr><td>Cross-document QA</td><td><span class="tag tag-orange">Rule</span> <span class="tag tag-blue">LLM</span></td><td>Rule kiểm tra format/số liệu, LLM kiểm tra ngữ nghĩa</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- RAG Pipeline -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">RAG Pipeline — Chi tiết</div>
+        </div>
+        <div class="callout callout-info">
+          <span class="callout-icon" style="color:var(--primary)">↻</span>
+          <div style="font-size:12px;line-height:2">
+            <strong>1.</strong> HSMT requirement → embedding query (<code>multilingual-e5</code>)<br>
+            <strong>2.</strong> Vector search trong capability repository (<code>Qdrant/Weaviate</code>)<br>
+            <strong>3.</strong> Knowledge graph traverse: HĐ → dự án → nhân sự → chứng chỉ (<code>Neo4j</code>)<br>
+            <strong>4.</strong> LLM re-rank: đánh giá semantic match + confidence score<br>
+            <strong>5.</strong> 3-layer evaluation: relevance → validity → compliance<br>
+            <strong>6.</strong> Output: evidence + source citation + confidence + compliance status
+          </div>
+        </div>
+      </div>
+
+      <!-- Optimization Formulation -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Optimization Formulation</div>
+        </div>
+        <div class="code-block">max Σ xᵢ · P(winᵢ) · (Rᵢ - Cᵢ)
+
+subject to:
+  Σ xᵢ · hᵢⱼ ≤ Hⱼ    ∀j (nhân sự j)
+  xᵢ · eligibleᵢ = xᵢ   (chỉ chọn gói đủ điều kiện)
+  xᵢ ∈ {0,1}
+
+Solver: OR-Tools (CBC/SCIP)
+Variables: xᵢ ∈ {0,1} — tham gia gói i hay không
+Objective: maximize expected value
+Constraints: resource, eligibility, deadline, skill-match
+Scale: exact solution ≤ 20 gói, heuristic > 20 gói</div>
+      </div>
+
+      <!-- P(win) Disclaimer -->
+      <div class="callout callout-danger" style="margin-bottom:20px">
+        <span class="callout-icon"></span>
+        <div>
+          <strong>Về đánh giá P(win):</strong> Mức đánh giá khả năng thắng thầu (Cao/Trung bình/Thấp) dựa trên phân tích năng lực, yêu cầu HSMT và điều kiện cạnh tranh. Hệ thống chỉ sử dụng mô hình dự đoán thống kê khi có đủ dữ liệu lịch sử (tối thiểu 50 kết quả đấu thầu).<br>
+          Mọi đánh giá đều ghi rõ phương pháp và cơ sở dữ liệu được sử dụng.
+        </div>
+      </div>
+
+      <!-- Evaluation Metrics -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Evaluation Metrics</div>
+        </div>
+        <table>
+          <thead><tr><th>Stage</th><th>Metric</th><th>Method</th></tr></thead>
+          <tbody>
+            <tr><td><span class="tag tag-blue">1 - Understand</span></td><td>Requirement extraction precision/recall</td><td>So với chuyên gia gán nhãn HSMT mẫu</td></tr>
+            <tr><td><span class="tag tag-green">2 - Verify</span></td><td>Evidence match precision; gap detection recall</td><td>Test set có label (3 tầng: relevance/validity/compliance)</td></tr>
+            <tr><td><span class="tag tag-yellow">3 - Decide</span></td><td>EV danh mục vs phương án thủ công; thời gian quyết định</td><td>A/B trên dữ liệu lịch sử (nếu có)</td></tr>
+            <tr><td><span class="tag tag-purple">4 - Execute</span></td><td>Tỷ lệ phát hiện lỗi cross-doc; thời gian chuẩn bị</td><td>Test cases mâu thuẫn đã biết trước</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== ARCHITECTURE ==================== -->
+    <div class="page" id="page-architecture">
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">System Architecture — 4 Layers + Foundation</div>
+        </div>
+
+        <div class="arch-layer" style="border-left:4px solid var(--purple)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--purple)">Stage 1 — UNDERSTAND</div>
+              <div style="font-size:12px;color:var(--gray-500)">Biến HSMT phi cấu trúc thành yêu cầu kiểm tra được</div>
+            </div>
+            <span class="tag tag-purple">LLM + OCR + Rule Engine</span>
+          </div>
+          <div class="layer-tags">
+            <span class="tag tag-blue">Tender Ingestion</span>
+            <span class="tag tag-blue">4-step Filter Pipeline</span>
+            <span class="tag tag-blue">Hierarchical Doc Processing</span>
+            <span class="tag tag-blue">Requirement Decomposition</span>
+          </div>
+        </div>
+
+        <div class="arch-layer" style="border-left:4px solid var(--success)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--success)">Stage 2 — VERIFY</div>
+              <div style="font-size:12px;color:var(--gray-500)">Đối chiếu năng lực doanh nghiệp với yêu cầu HSMT</div>
+            </div>
+            <span class="tag tag-green">RAG + Knowledge Graph + LLM</span>
+          </div>
+          <div class="layer-tags">
+            <span class="tag tag-blue">Capability Intelligence</span>
+            <span class="tag tag-blue">3-Layer Evidence Matching</span>
+            <span class="tag tag-blue">4-Axis Readiness</span>
+            <span class="tag tag-blue">On-demand Discovery</span>
+          </div>
+        </div>
+
+        <div class="arch-layer" style="border-left:4px solid var(--warning)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--warning)">Stage 3 — DECIDE</div>
+              <div style="font-size:12px;color:var(--gray-500)">Chọn danh mục tối ưu, mô phỏng kịch bản, chiến lược giá</div>
+            </div>
+            <span class="tag tag-yellow">OR-Tools + Cost Model + LLM</span>
+          </div>
+          <div class="layer-tags">
+            <span class="tag tag-blue">Portfolio Optimization</span>
+            <span class="tag tag-blue">What-if Simulator</span>
+            <span class="tag tag-blue">Winning Strategy</span>
+            <span class="tag tag-blue">Pricing Intelligence</span>
+          </div>
+        </div>
+
+        <div class="arch-layer" style="border-left:4px solid var(--blue)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--blue)">Stage 4 — EXECUTE</div>
+              <div style="font-size:12px;color:var(--gray-500)">Chuẩn bị hồ sơ dự thầu hoàn chỉnh, kiểm tra chéo</div>
+            </div>
+            <span class="tag tag-blue">LLM + RAG + Rule Engine</span>
+          </div>
+          <div class="layer-tags">
+            <span class="tag tag-blue">Dependency Planning</span>
+            <span class="tag tag-blue">Document Copilot</span>
+            <span class="tag tag-blue">Cross-doc QA (5 types)</span>
+            <span class="tag tag-blue">Submission Gate</span>
+          </div>
+        </div>
+
+        <div class="arch-layer" style="border-left:4px solid var(--gray-400);background:var(--gray-50)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:var(--gray-600)">Foundation Layer</div>
+              <div style="font-size:12px;color:var(--gray-500)">Xuyên suốt tất cả stages</div>
+            </div>
+          </div>
+          <div class="layer-tags">
+            <span class="tag tag-gray">Human Approval Gates</span>
+            <span class="tag tag-gray">Evidence Provenance</span>
+            <span class="tag tag-gray">Verification Status</span>
+            <span class="tag tag-gray">Audit Trail</span>
+            <span class="tag tag-gray">Continuous Learning</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Core Questions -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">3 Core Questions — Giá trị cốt lõi</div>
+        </div>
+        <div class="grid-3">
+          <div style="text-align:center;padding:20px;background:var(--purple-light);border-radius:var(--radius)">
+            <div style="font-size:22px;margin-bottom:8px;color:var(--primary);font-weight:800">01</div>
+            <div style="font-size:14px;font-weight:700;color:var(--purple)">Where should we compete?</div>
+            <div style="font-size:12px;color:var(--gray-600);margin-top:4px">Stage 1–2: Hiểu HSMT + Xác minh năng lực</div>
+          </div>
+          <div style="text-align:center;padding:20px;background:var(--warning-light);border-radius:var(--radius)">
+            <div style="font-size:22px;margin-bottom:8px;color:var(--primary);font-weight:800">02</div>
+            <div style="font-size:14px;font-weight:700;color:#92400E">How should we compete?</div>
+            <div style="font-size:12px;color:var(--gray-600);margin-top:4px">Stage 3: Tối ưu danh mục + Chiến lược</div>
+          </div>
+          <div style="text-align:center;padding:20px;background:var(--blue-light);border-radius:var(--radius)">
+            <div style="font-size:22px;margin-bottom:8px;color:var(--primary);font-weight:800">03</div>
+            <div style="font-size:14px;font-weight:700;color:var(--blue)">How do we execute effectively?</div>
+            <div style="font-size:12px;color:var(--gray-600);margin-top:4px">Stage 4: Chuẩn bị hồ sơ đúng, đủ, nhất quán</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Differentiator table -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">BidFusion AI vs ChatGPT/Copilot</div>
+        </div>
+        <table>
+          <thead><tr><th>ChatGPT / Copilot</th><th>BidFusion AI</th></tr></thead>
+          <tbody>
+            <tr><td>Đọc HSMT, tóm tắt, viết hồ sơ</td><td><strong>Hiểu HSMT, đối chiếu năng lực, tối ưu danh mục</strong></td></tr>
+            <tr><td>Xử lý từng gói thầu độc lập</td><td><strong>Tối ưu trên nhiều gói thầu đồng thời</strong></td></tr>
+            <tr><td>Không biết năng lực doanh nghiệp</td><td><strong>Evidence-backed capability matching</strong></td></tr>
+            <tr><td>Không kiểm tra chéo giữa các tài liệu</td><td><strong>Cross-document QA (5 loại, 4 severity)</strong></td></tr>
+            <tr><td>Không có what-if simulation</td><td><strong>Mô phỏng kịch bản + OR-Tools solver</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ========== Navigation ==========
+function showPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + pageId).classList.add('active');
+  event.currentTarget.classList.add('active');
+  const titles = {
+    dashboard: 'Tổng quan',
+    understand: 'Tìm gói thầu — Phân tích HSMT',
+    verify: 'Hồ sơ năng lực — Đối chiếu yêu cầu',
+    decide: 'Chiến lược — Chọn danh mục & Giá',
+    execute: 'Chuẩn bị hồ sơ — Soạn & Kiểm tra',
+    methodology: 'Công nghệ AI',
+    architecture: 'Kiến trúc hệ thống'
+  };
+  document.getElementById('pageTitle').textContent = titles[pageId] || pageId;
+}
+
+// ========== Upload simulation ==========
+function simulateUpload(el, msg) {
+  el.classList.add('uploaded');
+  el.innerHTML = '<div class="upload-icon" style="color:var(--success);font-size:24px">✓</div><div class="upload-text" style="color:#065F46;font-weight:600">' + msg + '</div>';
+}
+
+// ========== Ingestion card ==========
+function selectIngestCard(el, panelId) {
+  document.querySelectorAll('.ingest-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.querySelectorAll('.ingest-panel').forEach(p => p.style.display = 'none');
+  var panel = document.getElementById(panelId);
+  if (panel) { panel.style.display = 'block'; panel.style.animation = 'fadeIn 0.3s ease'; }
+}
+
+// ========== Filter chips ==========
+function toggleChip(el) {
+  el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ========== Expandable sections ==========
+function toggleExpand(header) {
+  const content = header.nextElementSibling;
+  const arrow = header.querySelector('span:last-child');
+  if (content.classList.contains('open')) {
+    content.classList.remove('open');
+    arrow.textContent = '▶';
+  } else {
+    content.classList.add('open');
+    arrow.textContent = '▼';
+  }
+}
+
+// ========== Tabs ==========
+function switchTab(btn, tabId) {
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const parent = btn.closest('.card');
+  parent.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+}
+
+// ========== Detail Panel ==========
+function openTenderDetail(id) {
+  const data = {
+    'GT-001': {
+      title: 'GT-001 — Cung cấp thiết bị mạng LAN/WAN',
+      body: `
+        <div style="margin-bottom:16px">
+          <span class="tag tag-purple" style="margin-right:4px">Rộng rãi</span>
+          <span class="version-badge">v2 — Sửa đổi lần 1</span>
+        </div>
+        <table style="margin-bottom:16px">
+          <tr><td style="font-weight:600;width:120px">Chủ đầu tư</td><td>Tập đoàn ABC</td></tr>
+          <tr><td style="font-weight:600">Giá trị</td><td>18,500,000,000 VNĐ</td></tr>
+          <tr><td style="font-weight:600">Hình thức</td><td>Rộng rãi — 1 giai đoạn 2 túi hồ sơ</td></tr>
+          <tr><td style="font-weight:600">Hạn nộp</td><td>15/01/2027 09:00</td></tr>
+          <tr><td style="font-weight:600">Thời gian TH</td><td>120 ngày</td></tr>
+          <tr><td style="font-weight:600">Bảo lãnh dự thầu</td><td>300,000,000 VNĐ</td></tr>
+          <tr><td style="font-weight:600">Trọng số KT / Giá</td><td>70% / 30%</td></tr>
+        </table>
+      `
+    },
+    'GT-002': {
+      title: 'GT-002 — Xây dựng hệ thống Core Banking',
+      body: '<div style="margin-bottom:16px"><span class="tag tag-purple">Hạn chế</span></div>' +
+        '<table style="margin-bottom:16px"><tr><td style="font-weight:600;width:120px">Chủ đầu tư</td><td>Ngân hàng XYZ</td></tr><tr><td style="font-weight:600">Giá trị</td><td>45,200,000,000 VNĐ</td></tr><tr><td style="font-weight:600">Hình thức</td><td>Hạn chế — 2 giai đoạn</td></tr><tr><td style="font-weight:600">Hạn nộp</td><td>20/01/2027</td></tr><tr><td style="font-weight:600">Thời gian TH</td><td>180 ngày</td></tr><tr><td style="font-weight:600">Trọng số KT / Giá</td><td>80% / 20%</td></tr></table>' +
+        '<div style="font-size:13px;font-weight:600;margin-bottom:8px">Đánh giá sơ bộ</div>' +
+        '<div class="callout callout-warning" style="margin:0"><span class="callout-icon" style="color:var(--warning)">!</span><div><strong>Khả năng cạnh tranh: Trung bình</strong><br>Có kinh nghiệm tích hợp API ngân hàng nhưng chưa có kinh nghiệm Core Banking trực tiếp.<br>Cần 480 giờ công — chiếm nhiều nguồn lực.<br><br><strong>Rủi ro chính:</strong> Yêu cầu kinh nghiệm Core Banking ≥ 3 dự án — DN chỉ có 3 dự án API (không cùng phạm vi).</div></div>'
+    },
+    'GT-003': {
+      title: 'GT-003 — Nâng cấp hạ tầng CNTT Đà Nẵng',
+      body: '<div style="margin-bottom:16px"><span class="tag tag-purple">Rộng rãi</span></div>' +
+        '<table style="margin-bottom:16px"><tr><td style="font-weight:600;width:120px">Chủ đầu tư</td><td>Sở TT&TT Đà Nẵng</td></tr><tr><td style="font-weight:600">Giá trị</td><td>8,700,000,000 VNĐ</td></tr><tr><td style="font-weight:600">Hình thức</td><td>Rộng rãi — 1 giai đoạn 1 túi</td></tr><tr><td style="font-weight:600">Hạn nộp</td><td>25/01/2027</td></tr><tr><td style="font-weight:600">Trọng số KT / Giá</td><td>60% / 40%</td></tr></table>' +
+        '<div class="callout callout-success" style="margin:0"><span class="callout-icon" style="color:var(--success)">✓</span><div><strong>Khả năng cạnh tranh: Cao</strong><br>Có 2 HĐ tương tự đáp ứng yêu cầu, đủ nhân sự, khu vực hoạt động phù hợp (Đà Nẵng).<br>Gói nhỏ (8.7 tỷ), 180 giờ công.<br><br><strong>Lợi thế:</strong> Kinh nghiệm triển khai tại Đà Nẵng, chi nhánh tại chỗ.</div></div>'
+    },
+    'GT-004': {
+      title: 'GT-004 — Phần mềm quản lý nhân sự',
+      body: '<div style="margin-bottom:16px"><span class="tag tag-purple">Chào hàng cạnh tranh</span></div>' +
+        '<table style="margin-bottom:16px"><tr><td style="font-weight:600;width:120px">Chủ đầu tư</td><td>Bộ Nội vụ</td></tr><tr><td style="font-weight:600">Giá trị</td><td>12,300,000,000 VNĐ</td></tr><tr><td style="font-weight:600">Hình thức</td><td>Chào hàng cạnh tranh</td></tr><tr><td style="font-weight:600">Hạn nộp</td><td>28/01/2027</td></tr><tr><td style="font-weight:600">Trọng số KT / Giá</td><td>70% / 30%</td></tr></table>' +
+        '<div class="callout callout-info" style="margin:0"><span class="callout-icon" style="color:var(--primary)">i</span><div><strong>Khả năng cạnh tranh: Trung bình–cao</strong><br>Có kinh nghiệm phần mềm quản lý, chào hàng cạnh tranh nên quy trình gọn hơn.<br>Giá trị vừa phải (12.3 tỷ), 240 giờ công.<br><br><strong>Lưu ý:</strong> Cần kiểm tra yêu cầu chứng chỉ an toàn thông tin cho phần mềm nhà nước.</div></div>'
+    },
+    'GT-005': {
+      title: 'GT-005 — An ninh mạng VNPT',
+      body: '<div style="margin-bottom:16px"><span class="tag tag-purple">Rộng rãi</span></div>' +
+        '<table style="margin-bottom:16px"><tr><td style="font-weight:600;width:120px">Chủ đầu tư</td><td>VNPT</td></tr><tr><td style="font-weight:600">Giá trị</td><td>22,100,000,000 VNĐ</td></tr><tr><td style="font-weight:600">Hình thức</td><td>Rộng rãi — 1 giai đoạn 2 túi</td></tr><tr><td style="font-weight:600">Hạn nộp</td><td>05/02/2027</td></tr><tr><td style="font-weight:600">Trọng số KT / Giá</td><td>75% / 25%</td></tr></table>' +
+        '<div class="callout callout-danger" style="margin:0"><span class="callout-icon" style="color:var(--warning)">!</span><div><strong>Khả năng cạnh tranh: Thấp</strong><br>Thiếu chứng chỉ chuyên ngành bảo mật (CEH, CISSP, CISA).<br>Đối thủ có lợi thế lớn — các công ty chuyên bảo mật.<br><br><strong>Khuyến nghị:</strong> Không tham gia trừ khi có đối tác liên danh chuyên bảo mật.</div></div>'
+    }
+  };
+  const d = data[id] || { title: id, body: 'Chi tiết chưa có' };
+  document.getElementById('detailTitle').textContent = d.title;
+  document.getElementById('detailBody').innerHTML = d.body;
+  document.getElementById('detailPanel').classList.add('open');
+  document.getElementById('detailOverlay').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+  document.getElementById('detailOverlay').classList.remove('open');
+}
+
+// ========== Portfolio / What-if ==========
+function toggleAllPortfolio(master) {
+  document.querySelectorAll('.portfolio-cb').forEach(cb => { cb.checked = master.checked; });
+  updateWhatIf();
+}
+
+function updateWhatIf() {
+  const checked = document.querySelectorAll('.portfolio-cb:checked');
+  const count = checked.length;
+  const hours = parseInt(document.querySelector('#hoursVal')?.textContent) || 800;
+  const evs = [2.4, 1.1, 1.2, 3.8, 0.8];
+  const hrs = [320, 180, 240, 480, 360];
+  let totalEV = 0, totalH = 0;
+  document.querySelectorAll('.portfolio-cb').forEach((cb, i) => {
+    if (cb.checked) { totalEV += evs[i]; totalH += hrs[i]; }
+  });
+  const outsource = parseInt(document.querySelector('#outsourceVal')?.textContent) || 0;
+  const effectiveHours = hours + outsource * 80;
+  const pct = (totalH / effectiveHours * 100).toFixed(1);
+  var priceAdj = parseInt(document.querySelector('#priceVal')?.textContent) || 0;
+  var adjustedEV = totalEV * (1 + priceAdj / 100);
+  document.getElementById('simBids').textContent = count;
+  document.getElementById('simEV').textContent = adjustedEV.toFixed(1) + ' tỷ';
+  document.getElementById('simHours').textContent = totalH + 'h / ' + effectiveHours + 'h (' + pct + '%)';
+  document.getElementById('simBar').style.width = Math.min(pct, 100) + '%';
+  document.getElementById('simBar').style.background = pct > 100 ? 'var(--danger)' : pct > 90 ? 'var(--warning)' : 'var(--success)';
+}
+
+function selectScenario(el, type) {
+  document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  // Table order: 0=GT-001(320h,2.4), 1=GT-003(180h,1.1), 2=GT-004(240h,1.2), 3=GT-002(480h,3.8), 4=GT-005(360h,0.8)
+  const configs = {
+    conservative: [true, true, false, false, false],   // GT-001+GT-003 = 500h, EV 3.5
+    balanced:     [true, true, true, false, false],     // GT-001+GT-003+GT-004 = 740h, EV 4.7
+    aggressive:   [true, true, true, true, false]       // GT-001+GT-003+GT-004+GT-002 = 1220h, EV 8.5
+  };
+  const cbs = document.querySelectorAll('.portfolio-cb');
+  configs[type].forEach((v, i) => { if (cbs[i]) cbs[i].checked = v; });
+  updateWhatIf();
+  const hours = parseInt(document.querySelector('#hoursVal')?.textContent) || 800;
+  const outsource = parseInt(document.querySelector('#outsourceVal')?.textContent) || 0;
+  const effH = hours + outsource * 80;
+  // Build explanation from actual selection
+  var selNames = [], selH = 0, selEV = 0;
+  var gids = ['GT-001','GT-003','GT-004','GT-002','GT-005'];
+  var ghrs = [320,180,240,480,360];
+  var gevs = [2.4,1.1,1.2,3.8,0.8];
+  cbs.forEach(function(cb, i) { if(cb.checked) { selNames.push(gids[i]); selH += ghrs[i]; selEV += gevs[i]; }});
+  var pctUsed = (selH / effH * 100).toFixed(1);
+  var skipped = [];
+  cbs.forEach(function(cb, i) { if(!cb.checked) skipped.push(gids[i]); });
+
+  var explanations = {
+    conservative: '<strong>Kịch bản An toàn:</strong><br>• Chọn ' + selNames.join(' + ') + ' (' + selH + ' giờ công)<br>• Sử dụng ' + pctUsed + '% nguồn lực → an toàn, dư thời gian QA<br>• Giá trị kỳ vọng: ' + selEV.toFixed(1) + ' tỷ — rủi ro quá tải = 0',
+    balanced: '<strong>Kịch bản Cân bằng:</strong><br>• Chọn ' + selNames.join(' + ') + ' (' + selH + ' giờ công)<br>• Sử dụng ' + pctUsed + '% nguồn lực → hiệu quả cao<br>• ' + skipped.map(function(s){return s + ' bị loại'}).join(', ') + '<br>• Giá trị kỳ vọng: ' + selEV.toFixed(1) + ' tỷ',
+    aggressive: '<strong>Kịch bản Tối đa hoá:</strong><br>• Chọn ' + selNames.join(' + ') + ' (' + selH + ' giờ công)<br>• Sử dụng ' + pctUsed + '% nguồn lực' + (selH > effH ? ' — <span style="color:var(--danger)">vượt ' + (selH - effH) + 'h, cần thuê ngoài ≥ ' + Math.ceil((selH - effH)/80) + ' người</span>' : '') + '<br>• Giá trị kỳ vọng: ' + selEV.toFixed(1) + ' tỷ'
+  };
+  document.getElementById('aiExplanation').innerHTML = explanations[type];
+}
+
+// ========== Dashboard ==========
+const dashTenders = [
+  { id: 'GT-001', name: 'Cung cấp thiết bị mạng LAN/WAN — Tập đoàn ABC', value: '18.5 tỷ', deadline: '15/01/2027', stage: 'execute', pwin: 'Cao', pwinClass: 'tag-green' },
+  { id: 'GT-002', name: 'Xây dựng hệ thống Core Banking — NH XYZ', value: '45.2 tỷ', deadline: '20/01/2027', stage: 'verify', pwin: 'TB–cao', pwinClass: 'tag-yellow' },
+  { id: 'GT-003', name: 'Nâng cấp hạ tầng CNTT — Sở TT&TT Đà Nẵng', value: '8.7 tỷ', deadline: '25/01/2027', stage: 'decide', pwin: 'Cao', pwinClass: 'tag-green' },
+  { id: 'GT-004', name: 'Phần mềm quản lý nhân sự — Bộ Nội vụ', value: '12.3 tỷ', deadline: '28/01/2027', stage: 'decide', pwin: 'TB–cao', pwinClass: 'tag-yellow' },
+  { id: 'GT-005', name: 'Triển khai hệ thống an ninh mạng — VNPT', value: '22.1 tỷ', deadline: '05/02/2027', stage: 'understand', pwin: 'Thấp', pwinClass: 'tag-red' },
+];
+let dashFilter = 'all';
+
+function renderDashTenders() {
+  const q = (document.getElementById('dashSearch')?.value || '').toLowerCase();
+  const tbody = document.getElementById('dashTenderBody');
+  tbody.innerHTML = '';
+  dashTenders.filter(t => {
+    if (dashFilter !== 'all' && t.stage !== dashFilter) return false;
+    if (q && !t.name.toLowerCase().includes(q) && !t.id.toLowerCase().includes(q)) return false;
+    return true;
+  }).forEach(t => {
+    const stageColors = { understand: 'tag-purple', verify: 'tag-green', decide: 'tag-yellow', execute: 'tag-blue' };
+    const stageLabels = { understand: 'Phân tích', verify: 'Xác minh', decide: 'Quyết định', execute: 'Chuẩn bị' };
+    tbody.innerHTML += `<tr style="cursor:pointer" onclick="openTenderDetail('${t.id}')">
+      <td><strong>${t.id}</strong></td><td>${t.name}</td><td>${t.value}</td><td>${t.deadline}</td>
+      <td><span class="tag ${stageColors[t.stage]}">${stageLabels[t.stage]}</span></td>
+      <td><span class="tag ${t.pwinClass}">${t.pwin}</span></td></tr>`;
+  });
+}
+
+function setDashFilter(el, filter) {
+  el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  dashFilter = filter;
+  renderDashTenders();
+}
+
+function filterDashTenders() { renderDashTenders(); }
+
+// ========== Filter Profile Edit/Save/Cancel ==========
+var cfgBackup = {};
+function editFilterProfile() {
+  var inputs = document.querySelectorAll('#configPanel .cfg-input');
+  cfgBackup = {};
+  inputs.forEach(function(inp, i) {
+    cfgBackup[i] = inp.value;
+    inp.readOnly = false;
+    inp.style.background = '#fff';
+    inp.style.borderColor = 'var(--primary)';
+    inp.style.boxShadow = '0 0 0 3px rgba(79,70,229,.08)';
+  });
+  document.getElementById('cfgEditBtn').style.display = 'none';
+  document.getElementById('cfgSaveBtn').style.display = 'inline-flex';
+  document.getElementById('cfgCancelBtn').style.display = 'inline-flex';
+}
+function saveFilterProfile() {
+  document.querySelectorAll('#configPanel .cfg-input').forEach(function(inp) {
+    inp.readOnly = true;
+    inp.style.background = '';
+    inp.style.borderColor = '';
+    inp.style.boxShadow = '';
+  });
+  document.getElementById('cfgEditBtn').style.display = 'inline-flex';
+  document.getElementById('cfgSaveBtn').style.display = 'none';
+  document.getElementById('cfgCancelBtn').style.display = 'none';
+  showToast('Đã lưu cấu hình bộ lọc');
+}
+function cancelFilterProfile() {
+  var inputs = document.querySelectorAll('#configPanel .cfg-input');
+  inputs.forEach(function(inp, i) {
+    if (cfgBackup[i] !== undefined) inp.value = cfgBackup[i];
+    inp.readOnly = true;
+    inp.style.background = '';
+    inp.style.borderColor = '';
+    inp.style.boxShadow = '';
+  });
+  document.getElementById('cfgEditBtn').style.display = 'inline-flex';
+  document.getElementById('cfgSaveBtn').style.display = 'none';
+  document.getElementById('cfgCancelBtn').style.display = 'none';
+  showToast('Đã hủy — giữ nguyên cấu hình cũ');
+}
+
+// ========== Toast notification ==========
+function showToast(msg) {
+  var t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:var(--gray-900);color:#fff;padding:12px 20px;border-radius:8px;font-size:13px;z-index:9999;animation:fadeIn 0.3s;max-width:400px;box-shadow:0 8px 24px rgba(0,0,0,.2)';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.style.opacity='0'; t.style.transition='opacity 0.3s'; setTimeout(function(){ t.remove(); }, 300); }, 3000);
+}
+
+// ========== Connector functions ==========
+function updateConnectorGroups() {
+  var type = document.getElementById('connectorType').value;
+  var presets = {
+    erp: {cg1:true,cg2:false,cg3:true,cg4:false,cg5:true,cg6:true},
+    accounting: {cg1:false,cg2:false,cg3:true,cg4:false,cg5:false,cg6:false},
+    hrms: {cg1:false,cg2:true,cg3:false,cg4:true,cg5:false,cg6:false},
+    asset: {cg1:false,cg2:false,cg3:false,cg4:false,cg5:true,cg6:false},
+    custom: {cg1:false,cg2:false,cg3:false,cg4:false,cg5:false,cg6:false}
+  };
+  var p = presets[type] || presets.custom;
+  for (var k in p) { var el = document.getElementById(k); if (el) el.checked = p[k]; }
+}
+function testConnector(btn) {
+  btn.textContent = 'Đang kết nối...';
+  btn.disabled = true;
+  setTimeout(function(){
+    btn.textContent = '✓ Kết nối thành công';
+    btn.style.color = 'var(--success)';
+    btn.disabled = false;
+    showToast('Kết nối thành công — Nhận được 15 bản ghi mẫu');
+  }, 1500);
+}
+function addConnector() {
+  var name = document.getElementById('connectorName').value || 'Hệ thống mới';
+  var groups = [];
+  var labels = {cg1:'Hợp đồng',cg2:'Nhân sự',cg3:'Tài chính',cg4:'Chứng chỉ',cg5:'Thiết bị',cg6:'Đối tác'};
+  for (var k in labels) { if (document.getElementById(k) && document.getElementById(k).checked) groups.push(labels[k]); }
+  var tags = groups.map(function(g){ return '<span class="tag tag-blue" style="font-size:10px">'+g+'</span>'; }).join('');
+  var row = document.createElement('div');
+  row.className = 'connector-row';
+  row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:white;border-radius:var(--radius-sm);border:1px solid var(--gray-200);margin-bottom:6px';
+  row.innerHTML = '<div style="display:flex;align-items:center;gap:10px"><div style="width:34px;height:34px;border-radius:8px;background:var(--primary-light);display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div><div style="font-size:13px;font-weight:600">'+name+'</div><div style="font-size:11px;color:var(--gray-500)">Vừa kết nối • Chưa đồng bộ</div></div></div><div style="display:flex;align-items:center;gap:8px">'+tags+'<span class="tag tag-green" style="font-size:10px">✓ Đã kết nối</span><button class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:10px" onclick="showToast(\'Đang đồng bộ dữ liệu từ '+name+'...\')">Đồng bộ</button></div>';
+  document.getElementById('connectorList').appendChild(row);
+  document.getElementById('addConnectorForm').style.display = 'none';
+  document.getElementById('connectorName').value = '';
+  showToast('Đã thêm kết nối "'+name+'" — bấm Đồng bộ để lấy dữ liệu');
+}
+
+// ========== Stage 1 Tender List (filterable) ==========
+var s1Tenders = [
+  { id:'GT-001', name:'Cung cấp thiết bị mạng LAN/WAN — Tập đoàn ABC', value:'18.5 tỷ', form:'Rộng rãi', rel:'High', relClass:'tag-green', deadline:'15/01/2027' },
+  { id:'GT-002', name:'Xây dựng hệ thống Core Banking — Ngân hàng XYZ', value:'45.2 tỷ', form:'Hạn chế', rel:'Medium', relClass:'tag-yellow', deadline:'20/01/2027' },
+  { id:'GT-003', name:'Nâng cấp hạ tầng CNTT — Sở TT&TT Đà Nẵng', value:'8.7 tỷ', form:'Rộng rãi', rel:'High', relClass:'tag-green', deadline:'25/01/2027' },
+  { id:'GT-004', name:'Phần mềm quản lý nhân sự — Bộ Nội vụ', value:'12.3 tỷ', form:'Chào hàng', rel:'High', relClass:'tag-green', deadline:'28/01/2027' },
+  { id:'GT-005', name:'Triển khai hệ thống an ninh mạng — VNPT', value:'22.1 tỷ', form:'Rộng rãi', rel:'Medium', relClass:'tag-yellow', deadline:'05/02/2027' }
+];
+var s1FilterForm = 'all';
+
+function renderS1Tenders() {
+  var q = (document.getElementById('s1Search') ? document.getElementById('s1Search').value : '').toLowerCase();
+  var tbody = document.getElementById('s1TenderBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  s1Tenders.filter(function(t) {
+    if (s1FilterForm !== 'all' && t.form !== s1FilterForm) return false;
+    if (q && t.name.toLowerCase().indexOf(q) === -1 && t.id.toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  }).forEach(function(t) {
+    tbody.innerHTML += '<tr style="cursor:pointer" onclick="openTenderDetail(\''+t.id+'\')">' +
+      '<td><strong>'+t.id+'</strong></td><td>'+t.name+'</td><td>'+t.value+'</td>' +
+      '<td><span class="tag tag-purple">'+t.form+'</span></td>' +
+      '<td><span class="tag '+t.relClass+'">'+t.rel+'</span></td>' +
+      '<td>'+t.deadline+'</td>' +
+      '<td><span style="color:var(--primary);cursor:pointer">Chi tiết →</span></td></tr>';
+  });
+}
+function setS1Filter(el, f) {
+  document.getElementById('s1Chips').querySelectorAll('.chip').forEach(function(c){ c.classList.remove('active'); });
+  el.classList.add('active');
+  s1FilterForm = f;
+  renderS1Tenders();
+}
+function filterS1Tenders() { renderS1Tenders(); }
+
+// ========== QA Resolve ==========
+function toggleDocPanel(id) {
+  var panel = document.getElementById(id);
+  if (!panel) return;
+  var isOpen = panel.style.display !== 'none';
+  // close all panels first
+  document.querySelectorAll('[id^="docPanel"]').forEach(function(p){ p.style.display='none'; });
+  if (!isOpen) panel.style.display = 'table-row';
+}
+
+function resolveQA(el) {
+  el.className = 'qa-item qa-passed';
+  el.style.cursor = 'default';
+  el.onclick = null;
+  el.querySelector('.qa-dot').style.background = 'var(--success)';
+  var tagEl = el.querySelector('.tag');
+  tagEl.className = 'tag tag-green';
+  tagEl.textContent = 'Resolved';
+  var hint = el.querySelector('div[style*="color:var(--primary)"]');
+  if (hint) hint.textContent = 'Đã sửa — giá trị đã thống nhất thành 12.3 tỷ';
+  showToast('Issue đã được đánh dấu resolved.');
+  // Check ALL remaining issues before unlocking
+  checkSubmitGate();
+}
+
+function checkSubmitGate() {
+  var criticals = document.querySelectorAll('.qa-item.qa-critical');
+  var unverified = document.querySelectorAll('.qa-item.qa-unverified');
+  var btn = document.getElementById('submitBtn');
+  if (!btn) return;
+  if (criticals.length > 0) {
+    btn.disabled = true;
+    btn.textContent = 'Nộp hồ sơ (khoá — còn ' + criticals.length + ' Critical)';
+  } else if (unverified.length > 0) {
+    btn.disabled = false;
+    btn.textContent = 'Nộp hồ sơ (còn ' + unverified.length + ' Unverified — cần xem xét)';
+    btn.onclick = function() {
+      if (confirm('Còn ' + unverified.length + ' mục Unverified chưa kiểm tra được. Tiếp tục nộp?')) {
+        btn.textContent = 'Đã xuất báo cáo sẵn sàng';
+        btn.disabled = true;
+        showToast('Báo cáo sẵn sàng nộp hồ sơ GT-001 đã được xuất.');
+      }
+    };
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Nộp hồ sơ';
+    btn.onclick = function() {
+      btn.textContent = 'Đã xuất báo cáo sẵn sàng';
+      btn.disabled = true;
+      showToast('Báo cáo sẵn sàng nộp hồ sơ GT-001 đã được xuất.');
+    };
+  }
+}
+
+// ========== Charts ==========
+function initCharts() {
+  // Pipeline chart
+  new Chart(document.getElementById('pipelineChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Phân tích', 'Xác minh', 'Quyết định', 'Chuẩn bị', 'Thắng', 'Thua'],
+      datasets: [{
+        label: 'Gói thầu',
+        data: [3, 2, 3, 1, 2, 1],
+        backgroundColor: ['#8B5CF6', '#10B981', '#F59E0B', '#3B82F6', '#059669', '#EF4444'],
+        borderRadius: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+  });
+
+  // Sector chart
+  new Chart(document.getElementById('sectorChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Thiết bị mạng', 'Phần mềm', 'An ninh mạng', 'Hạ tầng CNTT', 'Core Banking'],
+      datasets: [{
+        data: [35, 25, 15, 15, 10],
+        backgroundColor: ['#4F46E5', '#10B981', '#F59E0B', '#3B82F6', '#8B5CF6'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'right', labels: { font: { size: 11, family: 'Inter' }, padding: 12 } } }
+    }
+  });
+
+  // Radar chart
+  new Chart(document.getElementById('radarChart'), {
+    type: 'radar',
+    data: {
+      labels: ['HĐ tương tự', 'Nhân sự', 'Tài chính', 'Chứng chỉ', 'Giải pháp KT', 'Kinh nghiệm'],
+      datasets: [
+        {
+          label: 'Yêu cầu HSMT',
+          data: [100, 100, 100, 100, 100, 100],
+          backgroundColor: 'rgba(239,68,68,0.1)',
+          borderColor: '#EF4444',
+          borderWidth: 2,
+          pointRadius: 3
+        },
+        {
+          label: 'Năng lực DN',
+          data: [90, 85, 95, 60, 75, 88],
+          backgroundColor: 'rgba(79,70,229,0.15)',
+          borderColor: '#4F46E5',
+          borderWidth: 2,
+          pointRadius: 3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        r: {
+          beginAtZero: true,
+          max: 100,
+          ticks: { stepSize: 25, font: { size: 10 } },
+          pointLabels: { font: { size: 10, family: 'Inter' } }
+        }
+      },
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11, family: 'Inter' } } } }
+    }
+  });
+}
+
+// ========== Init ==========
+document.addEventListener('DOMContentLoaded', function() {
+  renderDashTenders();
+  renderS1Tenders();
+  initCharts();
+  updateWhatIf();
+});
+</script>
+
+</body>
+</html>

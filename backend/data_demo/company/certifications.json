@@ -1,0 +1,82 @@
+[
+  {
+    "id": "CERT-001",
+    "name": "ISO 9001:2015",
+    "description": "Hệ thống quản lý chất lượng",
+    "issuer": "TÜV Rheinland",
+    "issued_date": "2022-03-15",
+    "expiry_date": "2028-03-14",
+    "scope": "Nghiên cứu, phát triển, sản xuất thiết bị viễn thông-CNTT và tích hợp hệ thống",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-002",
+    "name": "ISO/IEC 27001:2022",
+    "description": "Hệ thống quản lý an toàn thông tin",
+    "issuer": "BSI (British Standards Institution)",
+    "issued_date": "2023-06-20",
+    "expiry_date": "2026-06-19",
+    "scope": "Quản lý an toàn thông tin trong hoạt động tích hợp hệ thống và vận hành dịch vụ CNTT",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-003",
+    "name": "ISO/IEC 20000-1:2018",
+    "description": "Hệ thống quản lý dịch vụ CNTT",
+    "issuer": "TÜV SÜD",
+    "issued_date": "2023-09-10",
+    "expiry_date": "2026-09-09",
+    "scope": "Cung cấp và quản lý dịch vụ CNTT, bảo trì hạ tầng mạng và hệ thống",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-004",
+    "name": "Cisco Gold Certified Partner",
+    "description": "Đối tác vàng Cisco tại Việt Nam",
+    "issuer": "Cisco Systems",
+    "issued_date": "2024-01-01",
+    "expiry_date": "2027-12-31",
+    "scope": "Enterprise Networking, Security, Collaboration, Data Center",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-005",
+    "name": "Fortinet Expert Partner (FCSP)",
+    "description": "Đối tác chuyên gia Fortinet",
+    "issuer": "Fortinet Inc.",
+    "issued_date": "2024-04-01",
+    "expiry_date": "2027-03-31",
+    "scope": "Network Security, SD-WAN, FortiGate, FortiAnalyzer",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-006",
+    "name": "HPE Aruba Networking Partner — Platinum",
+    "description": "Đối tác bạch kim HPE Aruba",
+    "issuer": "Hewlett Packard Enterprise",
+    "issued_date": "2024-07-01",
+    "expiry_date": "2027-06-30",
+    "scope": "Wireless, Switching, Network Management",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-007",
+    "name": "Dell Technologies Titanium Partner",
+    "description": "Đối tác Titanium Dell Technologies",
+    "issuer": "Dell Technologies",
+    "issued_date": "2024-01-01",
+    "expiry_date": "2027-12-31",
+    "scope": "Server, Storage, Data Protection, Virtualization",
+    "status": "valid"
+  },
+  {
+    "id": "CERT-008",
+    "name": "VMware Principal Partner",
+    "description": "Đối tác chính VMware",
+    "issuer": "VMware by Broadcom",
+    "issued_date": "2024-06-01",
+    "expiry_date": "2027-05-31",
+    "scope": "vSphere, vSAN, NSX, Horizon",
+    "status": "valid"
+  }
+]

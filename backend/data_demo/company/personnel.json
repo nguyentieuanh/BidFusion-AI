@@ -1,0 +1,112 @@
+[
+  {
+    "id": "NS-001",
+    "full_name": "Trần Minh Đức",
+    "position": "Chủ nhiệm dự án",
+    "certifications": ["PMP (PMI)", "PRINCE2 Practitioner"],
+    "cert_expiry": {"PMP": "2028-06-15", "PRINCE2": "2027-12-01"},
+    "experience_years": 12,
+    "education": "Thạc sĩ CNTT — ĐH Bách khoa Hà Nội",
+    "projects_participated": ["HD-001", "HD-002", "HD-003"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-002",
+    "full_name": "Nguyễn Thị Hương",
+    "position": "Kỹ sư mạng cao cấp",
+    "certifications": ["CCIE Routing & Switching #58234", "CCNP Enterprise"],
+    "cert_expiry": {"CCIE": "lifetime", "CCNP": "2028-03-20"},
+    "experience_years": 10,
+    "education": "Kỹ sư Viễn thông — Học viện BCVT",
+    "projects_participated": ["HD-001", "HD-003", "HD-005"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-003",
+    "full_name": "Lê Văn Hải",
+    "position": "Kỹ sư mạng",
+    "certifications": ["CCNP Enterprise", "CCNP Security"],
+    "cert_expiry": {"CCNP Enterprise": "2027-09-10", "CCNP Security": "2027-11-05"},
+    "experience_years": 7,
+    "education": "Kỹ sư CNTT — ĐH Công nghệ (ĐHQGHN)",
+    "projects_participated": ["HD-001", "HD-004", "HD-005"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-004",
+    "full_name": "Phạm Quốc Cường",
+    "position": "Kỹ sư mạng",
+    "certifications": ["CCNP Enterprise", "ACMP (Aruba Certified Mobility Professional)"],
+    "cert_expiry": {"CCNP": "2028-01-15", "ACMP": "2027-08-20"},
+    "experience_years": 5,
+    "education": "Kỹ sư Viễn thông — ĐH Bách khoa Đà Nẵng",
+    "projects_participated": ["HD-004", "HD-005"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-005",
+    "full_name": "Vũ Đình Thắng",
+    "position": "Kỹ sư bảo mật",
+    "certifications": ["CISSP", "CEH", "NSE 7 (Fortinet)"],
+    "cert_expiry": {"CISSP": "2028-04-01", "CEH": "2027-10-15", "NSE 7": "2027-06-30"},
+    "experience_years": 8,
+    "education": "Thạc sĩ An toàn Thông tin — Học viện Kỹ thuật Mật mã",
+    "projects_participated": ["HD-003", "HD-006"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-006",
+    "full_name": "Hoàng Anh Tuấn",
+    "position": "Kỹ sư hệ thống",
+    "certifications": ["VCP-DCV (VMware)", "MCSE (Microsoft)"],
+    "cert_expiry": {"VCP-DCV": "2028-02-28", "MCSE": "lifetime"},
+    "experience_years": 9,
+    "education": "Kỹ sư CNTT — ĐH FPT",
+    "projects_participated": ["HD-002"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-007",
+    "full_name": "Đỗ Thị Mai Anh",
+    "position": "Kỹ sư hệ thống",
+    "certifications": ["VCP-DCV (VMware)", "AWS Solutions Architect Associate"],
+    "cert_expiry": {"VCP-DCV": "2027-12-15", "AWS SAA": "2028-06-01"},
+    "experience_years": 6,
+    "education": "Kỹ sư CNTT — ĐH Bách khoa Hà Nội",
+    "projects_participated": ["HD-002"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-008",
+    "full_name": "Bùi Quang Huy",
+    "position": "Kỹ sư AI/ML",
+    "certifications": ["TensorFlow Developer Certificate", "AWS ML Specialty"],
+    "cert_expiry": {"TensorFlow": "2028-01-20", "AWS ML": "2027-09-15"},
+    "experience_years": 4,
+    "education": "Thạc sĩ Khoa học Dữ liệu — ĐH Bách khoa Hà Nội",
+    "projects_participated": ["HD-006"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-009",
+    "full_name": "Nguyễn Phương Linh",
+    "position": "Kỹ sư mạng",
+    "certifications": ["CCNP Security", "NSE 7 (Fortinet)", "PCNSE (Palo Alto)"],
+    "cert_expiry": {"CCNP Security": "2028-05-10", "NSE 7": "2027-11-20", "PCNSE": "2028-03-01"},
+    "experience_years": 6,
+    "education": "Kỹ sư An toàn Thông tin — Học viện BCVT",
+    "projects_participated": ["HD-001", "HD-003"],
+    "availability": "available"
+  },
+  {
+    "id": "NS-010",
+    "full_name": "Trần Hữu Nam",
+    "position": "Kỹ sư triển khai",
+    "certifications": ["CCNA", "CompTIA Network+"],
+    "cert_expiry": {"CCNA": "2028-07-01", "CompTIA": "2028-01-15"},
+    "experience_years": 3,
+    "education": "Kỹ sư Viễn thông — ĐH Giao thông Vận tải",
+    "projects_participated": ["HD-004", "HD-005", "HD-006"],
+    "availability": "available"
+  }
+]
