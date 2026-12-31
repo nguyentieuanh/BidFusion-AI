@@ -28,19 +28,18 @@ function daysUntil(iso: string | null): number | null {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
 }
 
-interface TenderProgress {
-  total: number;
-  done: number;
-  completion_rate: number;
+interface AnalysisInfo {
+  win_probability: number | null;
+  status: string;
 }
 
 function ProgressCell({ tenderId, status }: { tenderId: string; status: string }) {
   const analyzedStatuses = ["analyzed", "matched", "bid", "preparing"];
   const isAnalyzed = analyzedStatuses.includes(status?.toLowerCase());
 
-  const progressQuery = useQuery<TenderProgress>({
-    queryKey: ["tender-progress", tenderId],
-    queryFn: async () => (await apiClient.get(`/tenders/${tenderId}/activities/progress`)).data,
+  const analysisQuery = useQuery<AnalysisInfo>({
+    queryKey: ["tender-analysis-brief", tenderId],
+    queryFn: async () => (await apiClient.get(`/tenders/${tenderId}/analysis`)).data,
     enabled: isAnalyzed,
   });
 
@@ -50,21 +49,24 @@ function ProgressCell({ tenderId, status }: { tenderId: string; status: string }
     );
   }
 
-  if (progressQuery.isLoading) {
+  if (analysisQuery.isLoading) {
     return <Loader2 className="size-3.5 animate-spin text-[var(--bf-ink3)]" />;
   }
 
-  const rate = progressQuery.data?.completion_rate ?? 0;
+  const wp = analysisQuery.data?.win_probability;
+  const rate = wp != null ? Math.round(wp * 100) : 0;
+  const color = rate >= 60 ? "var(--bf-g)" : rate >= 30 ? "var(--bf-amt)" : "var(--bf-redt)";
+  const textColor = rate >= 60 ? "var(--bf-gd)" : rate >= 30 ? "var(--bf-amt)" : "var(--bf-redt)";
 
   return (
     <div className="flex items-center gap-2 min-w-[100px]">
       <div className="flex-1 h-[6px] rounded-full bg-[var(--bf-line)] overflow-hidden">
         <div
-          className="h-full rounded-full bg-[var(--bf-g)] transition-all duration-300"
-          style={{ width: `${Math.min(rate, 100)}%` }}
+          className="h-full rounded-full transition-all duration-300"
+          style={{ width: `${Math.max(rate, 3)}%`, backgroundColor: color }}
         />
       </div>
-      <span className="text-[12px] font-bold text-[var(--bf-gd)] whitespace-nowrap">{Math.round(rate)}%</span>
+      <span className="text-[12px] font-bold whitespace-nowrap" style={{ color: textColor }}>{rate}%</span>
     </div>
   );
 }
@@ -233,7 +235,7 @@ export default function DashboardPage() {
                   <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Giá trị</th>
                   <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Hạn nộp</th>
                   <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Trạng thái</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tiến độ</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Win %</th>
                 </tr>
               </thead>
               <tbody>
