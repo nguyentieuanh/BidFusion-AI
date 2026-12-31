@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
-import { Loader2, Sparkles, Save, X, Plus, Trash2 } from "lucide-react";
+import { Loader2, Sparkles, Save, X, Plus, Trash2, Zap, Server, ArrowRightLeft } from "lucide-react";
 
 interface AITask {
   id: string;
@@ -13,6 +13,15 @@ interface AITask {
   instructions: string | null;
   requires_approval: boolean | null;
   is_active: boolean | null;
+}
+
+interface LLMProviderInfo {
+  provider: string;
+  gemini_configured: boolean;
+  smartbot_configured: boolean;
+  smartbot_context_limit: string;
+  gemini_context_limit: string;
+  recommendation: Record<string, string>;
 }
 
 const MODEL_OPTIONS = ["V Flash", "V Swift", "V Pro"];
@@ -149,22 +158,136 @@ export default function AITasksPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["ai-tasks"] }),
   });
 
+  // LLM Provider
+  const providerQuery = useQuery<LLMProviderInfo>({
+    queryKey: ["llm-provider"],
+    queryFn: async () => (await apiClient.get("/monitoring/llm-provider")).data,
+  });
+
+  const switchMutation = useMutation({
+    mutationFn: async (provider: string) =>
+      (await apiClient.post("/monitoring/llm-provider", { provider })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
+  });
+
+  const prov = providerQuery.data;
+
   return (
     <div className="flex flex-col gap-[14px]">
+      {/* Header */}
       <div className="flex items-end gap-[14px] flex-wrap">
         <div className="flex-1 min-w-[280px]">
-          <h1>Nhiệm vụ AI</h1>
+          <h1>Cấu hình AI</h1>
           <p className="text-[var(--bf-ink2)] font-medium text-[13px] mt-2">
-            Mỗi nhiệm vụ dùng một mô hình phù hợp. Chỉnh sửa prompt và cấu hình tại đây.
+            Chọn nhà cung cấp LLM và cấu hình prompt cho từng bước phân tích.
           </p>
         </div>
         <button
           onClick={() => setEditing("new")}
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all"
+          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all cursor-pointer"
         >
           <Plus className="size-[16px]" />
           Thêm nhiệm vụ
         </button>
+      </div>
+
+      {/* LLM Provider Card */}
+      <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
+        <header className="flex items-center gap-2 mb-4">
+          <Server className="size-4 text-[var(--bf-g)]" />
+          <h2 className="text-[15px] font-bold tracking-[-0.01em]">Nhà cung cấp LLM</h2>
+        </header>
+
+        {providerQuery.isLoading ? (
+          <Loader2 className="size-5 animate-spin text-[var(--bf-ink3)]" />
+        ) : prov ? (
+          <div className="space-y-4">
+            {/* Provider selector */}
+            <div className="flex gap-3">
+              {/* Gemini */}
+              <button
+                onClick={() => switchMutation.mutate("gemini")}
+                disabled={switchMutation.isPending || !prov.gemini_configured}
+                className={`flex-1 rounded-[16px] p-4 border-2 transition-all cursor-pointer ${
+                  prov.provider === "gemini"
+                    ? "border-[var(--bf-g)] bg-[var(--bf-g2)]"
+                    : "border-[var(--bf-line)] bg-[var(--bf-soft)] hover:border-[var(--bf-n2)]"
+                } ${!prov.gemini_configured ? "opacity-40 cursor-not-allowed" : ""}`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Zap className={`size-5 ${prov.provider === "gemini" ? "text-[var(--bf-g)]" : "text-[var(--bf-ink3)]"}`} />
+                  <span className="font-bold text-[14px]">Google Gemini</span>
+                  {prov.provider === "gemini" && (
+                    <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-[var(--bf-g)] text-white ml-auto">ĐANG DÙNG</span>
+                  )}
+                </div>
+                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
+                  Context: {prov.gemini_context_limit}
+                </p>
+                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
+                  Phù hợp: Tất cả tác vụ, kể cả trích xuất HSMT dài
+                </p>
+                {!prov.gemini_configured && (
+                  <p className="text-[11px] text-[var(--bf-redt)] font-semibold mt-1 text-left">Chưa cấu hình API_KEY</p>
+                )}
+              </button>
+
+              {/* SmartBot */}
+              <button
+                onClick={() => switchMutation.mutate("smartbot")}
+                disabled={switchMutation.isPending || !prov.smartbot_configured}
+                className={`flex-1 rounded-[16px] p-4 border-2 transition-all cursor-pointer ${
+                  prov.provider === "smartbot"
+                    ? "border-[var(--bf-g)] bg-[var(--bf-g2)]"
+                    : "border-[var(--bf-line)] bg-[var(--bf-soft)] hover:border-[var(--bf-n2)]"
+                } ${!prov.smartbot_configured ? "opacity-40 cursor-not-allowed" : ""}`}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Sparkles className={`size-5 ${prov.provider === "smartbot" ? "text-[var(--bf-g)]" : "text-[var(--bf-ink3)]"}`} />
+                  <span className="font-bold text-[14px]">VNPT SmartBot</span>
+                  {prov.provider === "smartbot" && (
+                    <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-[var(--bf-g)] text-white ml-auto">ĐANG DÙNG</span>
+                  )}
+                </div>
+                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
+                  Context: {prov.smartbot_context_limit}
+                </p>
+                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
+                  Phù hợp: Đánh giá tiêu chí, tính Win%, đánh giá lại
+                </p>
+                {!prov.smartbot_configured && (
+                  <p className="text-[11px] text-[var(--bf-redt)] font-semibold mt-1 text-left">Chưa cấu hình SMARTBOT_ACCESS_TOKEN</p>
+                )}
+              </button>
+            </div>
+
+            {switchMutation.isSuccess && (
+              <p className="text-[12.5px] font-semibold text-[var(--bf-g)]">
+                Đã chuyển thành công. Áp dụng cho tất cả phân tích tiếp theo.
+              </p>
+            )}
+
+            {/* Recommendation table */}
+            <div className="rounded-[12px] bg-[var(--bf-soft)] p-4">
+              <p className="text-[12px] font-bold text-[var(--bf-ink3)] mb-2">GỢI Ý THEO TỪNG BƯỚC</p>
+              <div className="space-y-1.5">
+                {Object.entries(prov.recommendation).map(([step, rec]) => (
+                  <div key={step} className="flex items-center gap-2 text-[12.5px]">
+                    <span className="font-mono font-bold text-[var(--bf-ink3)] w-[160px] shrink-0">{step}</span>
+                    <ArrowRightLeft className="size-3 text-[var(--bf-n2)] shrink-0" />
+                    <span className="font-medium text-[var(--bf-ink2)]">{rec}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* AI Tasks header */}
+      <div className="flex items-center gap-2 mt-2">
+        <Sparkles className="size-4 text-[var(--bf-vit)]" />
+        <h2 className="text-[15px] font-bold tracking-[-0.01em]">Nhiệm vụ AI</h2>
       </div>
 
       <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
