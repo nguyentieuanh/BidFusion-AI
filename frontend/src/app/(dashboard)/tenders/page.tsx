@@ -102,6 +102,12 @@ function UploadTenderDialog() {
       setStep("done");
       queryClient.invalidateQueries({ queryKey: ["tenders"] });
     },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { detail?: string } }; message?: string })?.response?.data?.detail
+        || (err as { message?: string })?.message || "Lỗi tải lên";
+      setStep("form");
+      alert(msg);
+    },
   });
 
   function handleSubmit() {
@@ -210,12 +216,13 @@ function UploadTenderDialog() {
             </div>
 
             <button
-              onClick={handleSubmit}
-              disabled={files.length === 0}
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleSubmit(); }}
+              disabled={files.length === 0 || createMutation.isPending}
               className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200 active:scale-[0.96] disabled:opacity-45 disabled:pointer-events-none w-full cursor-pointer"
             >
-              <Upload className="size-[18px]" />
-              Tải lên {files.length > 1 ? `${files.length} file` : ""} và phân tích
+              {createMutation.isPending ? <Loader2 className="size-[18px] animate-spin" /> : <Upload className="size-[18px]" />}
+              {createMutation.isPending ? "Đang tải lên..." : `Tải lên ${files.length > 1 ? `${files.length} file ` : ""}và phân tích`}
             </button>
           </div>
         )}
