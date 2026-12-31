@@ -1,13 +1,15 @@
 """
-API Cost Monitoring — aggregate costs from tender analyses.
+API Cost Monitoring + LLM Provider Config.
 Dashboard data for admin.
 """
 import uuid
 from datetime import datetime
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.config import settings
 from app.dependencies import AdminUser, DBSession
 
 router = APIRouter()
@@ -100,4 +102,46 @@ async def get_activity_summary(session: DBSession, admin: AdminUser) -> dict:
         "blocked": row[4],
         "tenders_with_activities": row[5],
         "completion_rate": round(row[1] / row[0] * 100, 1) if row[0] else 0,
+    }
+
+
+@router.get("/llm-provider")
+async def get_llm_provider(admin: AdminUser) -> dict:
+    """Get current LLM provider config."""
+    return {
+        "provider": settings.LLM_PROVIDER,
+        "gemini_configured": bool(settings.API_KEY),
+        "smartbot_configured": bool(settings.SMARTBOT_ACCESS_TOKEN and settings.SMARTBOT_BOT_ID),
+        "smartbot_context_limit": "~30K chars (~8K tokens)",
+        "gemini_context_limit": "1M tokens",
+        "recommendation": {
+            "extract_toc": "gemini hoặc smartbot (prompt ngắn)",
+            "extract_requirements": "gemini only (cần full HSMT, >100K chars)",
+            "match_evidence": "gemini hoặc smartbot (prompt ngắn per requirement)",
+            "calculate_win": "gemini hoặc smartbot (prompt ngắn)",
+            "reevaluate": "gemini hoặc smartbot (prompt ngắn per requirement)",
+        },
+    }
+
+
+class LLMProviderUpdate(BaseModel):
+    provider: str  # "gemini" or "smartbot"
+
+
+@router.post("/llm-provider")
+async def set_llm_provider(data: LLMProviderUpdate, admin: AdminUser) -> dict:
+    """Switch LLM provider at runtime (persists until restart)."""
+    if data.provider not in ("gemini", "smartbot"):
+        return {"error": "Provider must be 'gemini' or 'smartbot'"}
+
+    if data.provider == "smartbot" and not (settings.SMARTBOT_ACCESS_TOKEN and settings.SMARTBOT_BOT_ID):
+        return {"error": "SmartBot chưa cấu hình. Set SMARTBOT_ACCESS_TOKEN và SMARTBOT_BOT_ID trong .env"}
+
+    if data.provider == "gemini" and not settings.API_KEY:
+        return {"error": "Gemini chưa cấu hình. Set API_KEY trong .env"}
+
+    settings.LLM_PROVIDER = data.provider
+    return {
+        "message": f"Đã chuyển sang {data.provider}",
+        "provider": data.provider,
     }

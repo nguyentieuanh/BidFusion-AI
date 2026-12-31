@@ -1,38 +1,24 @@
 """
-Gemini LLM Client — configurable via AI Tasks in DB.
-Fallback to default prompts if no DB config.
+LLM Client — supports Gemini and VNPT SmartBot.
+
+Provider configurable via:
+1. LLM_PROVIDER env var (global default: "gemini" or "smartbot")
+2. Per-call `provider` parameter
+3. AI Task config in admin panel
 """
 import json
 import logging
+import time
 from typing import Any
-
-from google import genai
-from google.genai.types import GenerateContentConfig
 
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-# Load API key from .env
-_GEMINI_API_KEY: str | None = None
+# ─── Gemini ──────────────────────────────────────────────
 
-
-def _get_api_key() -> str:
-    global _GEMINI_API_KEY
-    if _GEMINI_API_KEY:
-        return _GEMINI_API_KEY
-
-    api_key = settings.API_KEY or ""
-    if not api_key:
-        raise RuntimeError("Gemini API key not found. Set API_KEY in .env")
-    _GEMINI_API_KEY = api_key
-    return api_key
-
-
-# Default model
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
-# Model mapping (VNPT names → Gemini equivalents for dev)
 MODEL_MAP = {
     "V Flash": "gemini-3.5-flash-lite",
     "V Swift": "gemini-3.5-flash-lite",
@@ -49,28 +35,145 @@ def get_model_name(config_model: str | None) -> str:
     return MODEL_MAP.get(config_model, DEFAULT_MODEL)
 
 
+def _call_gemini(
+    prompt: str,
+    model: str | None = None,
+    temperature: float = 0,
+    max_tokens: int = 4000,
+) -> tuple[str, int, int, float]:
+    """Call Gemini API. Returns (text, tokens_in, tokens_out, duration)."""
+    from google import genai
+    from google.genai.types import GenerateContentConfig
+
+    api_key = settings.API_KEY
+    if not api_key:
+        raise RuntimeError("Gemini API key not found. Set API_KEY in .env")
+
+    client = genai.Client(api_key=api_key)
+    model_name = get_model_name(model)
+
+    logger.info(f"[gemini] model={model_name}, prompt_len={len(prompt)}, temp={temperature}")
+    t0 = time.time()
+
+    response = client.models.generate_content(
+        model=model_name,
+        contents=prompt,
+        config=GenerateContentConfig(
+            temperature=temperature,
+            max_output_tokens=max_tokens,
+        ),
+    )
+    duration = time.time() - t0
+
+    text = response.text or ""
+    usage = response.usage_metadata
+    tokens_in = usage.prompt_token_count
+    tokens_out = usage.candidates_token_count
+
+    logger.info(f"[gemini] tokens_in={tokens_in}, tokens_out={tokens_out}, {duration:.1f}s")
+    return text, tokens_in, tokens_out, duration
+
+
+# ─── VNPT SmartBot ───────────────────────────────────────
+
+def _call_smartbot(
+    prompt: str,
+    temperature: float = 0,
+    max_tokens: int = 4000,
+) -> tuple[str, int, int, float]:
+    """Call VNPT SmartBot API. Returns (text, tokens_in, tokens_out, duration)."""
+    import requests
+
+    if not settings.SMARTBOT_ACCESS_TOKEN or not settings.SMARTBOT_BOT_ID:
+        raise RuntimeError("SmartBot credentials not found. Set SMARTBOT_ACCESS_TOKEN and SMARTBOT_BOT_ID in .env")
+
+    headers = {
+        "Authorization": f"Bearer {settings.SMARTBOT_ACCESS_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    if settings.SMARTBOT_TOKEN_ID:
+        headers["Token-id"] = settings.SMARTBOT_TOKEN_ID
+    if settings.SMARTBOT_TOKEN_KEY:
+        headers["Token-key"] = settings.SMARTBOT_TOKEN_KEY
+
+    payload = {
+        "bot_id": settings.SMARTBOT_BOT_ID,
+        "sender_id": "bidfusion",
+        "text": prompt,
+        "input_channel": "livechat",
+        "session_id": f"bf-{int(time.time())}",
+        "metadata": {"button_variables": []},
+    }
+
+    logger.info(f"[smartbot] prompt_len={len(prompt)}")
+    t0 = time.time()
+
+    resp = requests.post(settings.SMARTBOT_URL, json=payload, headers=headers, timeout=90)
+    duration = time.time() - t0
+
+    if resp.status_code != 200:
+        raise RuntimeError(f"SmartBot API error {resp.status_code}: {resp.text[:200]}")
+
+    # Parse SSE response: "data:{json}\n\n"
+    result_text = ""
+    tokens_in = 0
+    tokens_out = 0
+    model_name = "smartbot"
+
+    for line in resp.text.strip().split("\n"):
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        try:
+            event = json.loads(line[5:])
+            cards = event.get("object", {}).get("sb", {}).get("card_data", [])
+            for card in cards:
+                text = card.get("text", "")
+                if text.startswith("KQ: "):
+                    text = text[4:]
+                if text and card.get("type") != "chuyen_gdv":
+                    result_text += text + "\n"
+
+            usage = event.get("object", {}).get("sb", {}).get("genai_usage", {}).get("summary", {})
+            if usage:
+                tokens_in = usage.get("prompt_tokens", 0)
+                tokens_out = usage.get("completion_tokens", 0)
+
+            steps = event.get("object", {}).get("sb", {}).get("genai_usage", {}).get("steps", [])
+            if steps:
+                model_name = steps[0].get("model", "smartbot")
+        except json.JSONDecodeError:
+            pass
+
+    result_text = result_text.strip()
+    logger.info(f"[smartbot] model={model_name}, tokens_in={tokens_in}, tokens_out={tokens_out}, {duration:.1f}s")
+    return result_text, tokens_in, tokens_out, duration
+
+
+# ─── Unified interface ───────────────────────────────────
+
+def _resolve_provider(provider: str | None) -> str:
+    """Resolve which provider to use."""
+    if provider and provider in ("gemini", "smartbot"):
+        return provider
+    return settings.LLM_PROVIDER or "gemini"
+
+
 def call_llm(
     prompt: str,
     model: str | None = None,
     system_prompt: str | None = None,
     temperature: float = 0,
     max_tokens: int = 4000,
-    response_format: str = "text",  # "text" or "json"
+    response_format: str = "text",
+    provider: str | None = None,
 ) -> str:
     """
-    Call Gemini LLM with prompt. Returns text response.
+    Call LLM with prompt. Returns text response.
 
     Args:
-        prompt: User prompt
-        model: Model name (V Flash / V Swift / V Pro or gemini model name)
-        system_prompt: System instruction prepended to prompt
-        temperature: 0 = deterministic
-        max_tokens: Max output tokens
-        response_format: "json" adds JSON instruction
+        provider: "gemini" or "smartbot". Defaults to LLM_PROVIDER env var.
     """
-    client = genai.Client(api_key=_get_api_key())
-    model_name = get_model_name(model)
-
     # Build full prompt
     full_prompt = ""
     if system_prompt:
@@ -79,34 +182,18 @@ def call_llm(
     if response_format == "json":
         full_prompt += "\n\nTrả về JSON thuần, không markdown code block."
 
-    logger.info(f"LLM call: model={model_name}, prompt_len={len(full_prompt)}, temp={temperature}")
+    resolved = _resolve_provider(provider)
 
-    import time as _time
-    t0 = _time.time()
-    response = client.models.generate_content(
-        model=model_name,
-        contents=full_prompt,
-        config=GenerateContentConfig(
-            temperature=temperature,
-            max_output_tokens=max_tokens,
-        ),
-    )
-    duration = _time.time() - t0
-
-    text = response.text or ""
-    usage = response.usage_metadata
-    logger.info(
-        f"LLM response: tokens_in={usage.prompt_token_count}, "
-        f"tokens_out={usage.candidates_token_count}, "
-        f"chars={len(text)}, {duration:.1f}s"
-    )
+    if resolved == "smartbot":
+        text, tokens_in, tokens_out, duration = _call_smartbot(full_prompt, temperature, max_tokens)
+        model_label = "smartbot"
+    else:
+        text, tokens_in, tokens_out, duration = _call_gemini(full_prompt, model, temperature, max_tokens)
+        model_label = get_model_name(model)
 
     # Track cost
     from app.agents.shared.cost_tracker import get_tracker
-    get_tracker().log_llm(
-        model_name, usage.prompt_token_count, usage.candidates_token_count,
-        duration, detail=f"prompt_len={len(full_prompt)}"
-    )
+    get_tracker().log_llm(model_label, tokens_in, tokens_out, duration, detail=f"provider={resolved}")
 
     return text
 
@@ -117,6 +204,7 @@ def call_llm_json(
     system_prompt: str | None = None,
     temperature: float = 0,
     max_tokens: int = 4000,
+    provider: str | None = None,
 ) -> Any:
     """Call LLM and parse response as JSON."""
     text = call_llm(
@@ -126,12 +214,12 @@ def call_llm_json(
         temperature=temperature,
         max_tokens=max_tokens,
         response_format="json",
+        provider=provider,
     )
 
     # Clean markdown code blocks if present
     text = text.strip()
     if text.startswith("```"):
-        # Remove opening ```json and closing ```
         lines = text.split("\n")
         if lines[0].strip().startswith("```"):
             lines = lines[1:]
@@ -143,7 +231,6 @@ def call_llm_json(
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        # Look for first { or [ and last } or ]
         start_obj = text.find("{")
         start_arr = text.find("[")
         if start_obj == -1 and start_arr == -1:

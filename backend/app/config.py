@@ -36,9 +36,19 @@ class Settings(BaseSettings):
 
     API_KEY: str = ""  # Gemini API key
 
+    # VNPT SmartBot
+    SMARTBOT_ACCESS_TOKEN: str = ""
+    SMARTBOT_BOT_ID: str = ""
+    SMARTBOT_TOKEN_ID: str = ""
+    SMARTBOT_TOKEN_KEY: str = ""
+    SMARTBOT_URL: str = "https://assistant-stream.vnpt.vn/v1/conversation"
+
     # Azure AI
     AZURE_DI_ENDPOINT: str = ""
     AZURE_DI_KEY: str = ""
+
+    # LLM provider: "gemini" or "smartbot"
+    LLM_PROVIDER: str = "gemini"
 
     BACKEND_CORS_ORIGINS: str = "http://localhost:3000"
 
