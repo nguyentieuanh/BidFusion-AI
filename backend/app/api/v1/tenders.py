@@ -84,6 +84,21 @@ async def update_tender(
     return TenderResponse.model_validate(tender)
 
 
+@router.delete("/{tender_id}", status_code=204)
+async def delete_tender(
+    tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
+):
+    """Xóa gói thầu (chỉ draft/no_bid)."""
+    dal = TenderDAL(session)
+    tender = await dal.get_by_id(tender_id)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+    if tender.status and tender.status.lower() not in ("draft", "no_bid"):
+        raise ForbiddenException("Chỉ xóa được gói thầu nháp hoặc đã bỏ theo dõi")
+    await dal.delete(tender_id)
+    await session.commit()
+
+
 @router.post("", response_model=TenderResponse, status_code=201)
 async def create_tender(
     data: TenderCreate, session: DBSession, current_user: CurrentUser

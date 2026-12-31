@@ -12,6 +12,7 @@ import {
   Filter,
   ChevronDown,
   ChevronUp,
+  Trash2,
 } from "lucide-react";
 
 interface TenderManage {
@@ -85,6 +86,15 @@ export default function TenderManagePage() {
       (await apiClient.post(`/tenders/${tenderId}/reactivate`)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tenders-manage"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (tenderId: string) =>
+      await apiClient.delete(`/tenders/${tenderId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tenders-manage"] });
+      queryClient.invalidateQueries({ queryKey: ["tenders"] });
     },
   });
 
@@ -219,6 +229,16 @@ export default function TenderManagePage() {
                           title="Theo dõi lại"
                         >
                           <RotateCcw className="size-4" />
+                        </button>
+                      )}
+                      {(isDeactivated || t.status?.toLowerCase() === "draft") && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); if (confirm(`Xóa gói thầu "${t.title.substring(0, 40)}"?`)) deleteMutation.mutate(t.id); }}
+                          disabled={deleteMutation.isPending}
+                          className="p-2 rounded-full hover:bg-[var(--bf-redbg)] text-[var(--bf-ink3)] hover:text-[var(--bf-redt)] transition-colors cursor-pointer"
+                          title="Xóa"
+                        >
+                          <Trash2 className="size-4" />
                         </button>
                       )}
                       {isExpanded ? <ChevronUp className="size-4 text-[var(--bf-ink3)]" /> : <ChevronDown className="size-4 text-[var(--bf-ink3)]" />}
