@@ -252,7 +252,7 @@ def _extract_tender_info_from_markdown(markdown_path: str) -> dict:
 
 
 def _update_tender_fields(tender_id: str, info: dict):
-    """Auto-fill tender DB fields from extracted info. Only fill empty fields."""
+    """Auto-fill tender DB fields from extracted info. Title + code always overwrite."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
     from app.config import settings
@@ -291,9 +291,14 @@ def _update_tender_fields(tender_id: str, info: dict):
             set_clauses = []
             params = {"id": tender_id}
 
+            # Fields that always overwrite (AI knows better than filename)
+            always_overwrite = {"title", "tender_code"}
+
             for info_key, db_field in field_map.items():
                 val = info.get(info_key)
-                if val and not current.get(db_field):
+                if not val:
+                    continue
+                if db_field in always_overwrite or not current.get(db_field):
                     set_clauses.append(f"{db_field} = :{db_field}")
                     params[db_field] = val
 
