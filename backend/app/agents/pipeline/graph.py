@@ -177,6 +177,15 @@ def node_run_understand(state: PipelineState) -> dict:
         else:
             logger.info(f"[understand] Skipping: {pdf['file_name']} (role={role})")
 
+    # Always extract tender info if not already done (from HSMT first pages)
+    if not tender_info and primary_sub_state.get("markdown_path"):
+        logger.info("[understand] Extracting tender info from HSMT first pages")
+        tender_info = _extract_tender_info_from_markdown(primary_sub_state["markdown_path"])
+
+    # Auto-fill tender fields in DB
+    if tender_info:
+        _update_tender_fields(state["tender_id"], tender_info)
+
     return {
         "markdown_path": primary_sub_state.get("markdown_path"),
         "total_pages": primary_sub_state.get("total_pages"),
@@ -190,31 +199,126 @@ def node_run_understand(state: PipelineState) -> dict:
     }
 
 
+TENDER_INFO_PROMPT = (
+    'Trích xuất thông tin chung của gói thầu từ hồ sơ. Trả JSON thuần:\n'
+    '{"ten_goi_thau":"tên đầy đủ","ma_tbmt":"mã thông báo mời thầu nếu có",'
+    '"chu_dau_tu":"tên chủ đầu tư/bên mời thầu","dia_chi":"địa chỉ",'
+    '"gia_tri_du_kien":0,"thoi_gian_nop":"ngày giờ hạn nộp HSDT",'
+    '"hinh_thuc":"đấu thầu rộng rãi/hạn chế/chào hàng...",'
+    '"nguon_von":"nguồn vốn","thoi_gian_thuc_hien":"thời gian thực hiện hợp đồng",'
+    '"bao_dam_du_thau":0,"phuong_thuc":"1 giai đoạn 1 túi hồ sơ/2 túi..."}\n\n'
+    'Chỉ điền giá trị tìm thấy, để "" nếu không có. gia_tri_du_kien và bao_dam_du_thau là số VND.\n\n'
+)
+
+
 def _extract_tender_info(pdf_path: str, work_dir: str) -> dict:
-    """Extract general tender info from TBMT PDF (thông báo mời thầu)."""
+    """Extract general tender info from standalone TBMT PDF."""
     from app.agents.shared.pdf_pipeline import process_pdf
     from app.agents.shared.llm_client import call_llm_json
 
     try:
         extraction = process_pdf(pdf_path, output_dir=work_dir)
         md_text = Path(extraction.markdown_path).read_text()[:20000]
-
         result = call_llm_json(
             step="extract_toc",
-            prompt=(
-                'Trích xuất thông tin chung từ thông báo mời thầu. Trả JSON:\n'
-                '{"ten_goi_thau":"","chu_dau_tu":"","dia_chi":"","gia_tri_du_kien":0,'
-                '"thoi_gian_nop":"","thoi_gian_mo":"","thoi_gian_hop_le":"","hinh_thuc":"",\n'
-                '"nguon_von":"","thoi_gian_thuc_hien":"","bao_dam_du_thau":0,"lien_he":""}\n\n'
-                f'NỘI DUNG:\n{md_text}'
-            ),
+            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG:\n{md_text}',
             max_tokens=1000,
         )
-        logger.info(f"[extract_tender_info] Extracted: {list(result.keys())}")
+        logger.info(f"[extract_tender_info] Extracted from TBMT: {list(result.keys())}")
         return result
     except Exception as e:
         logger.warning(f"[extract_tender_info] Failed: {e}")
         return {}
+
+
+def _extract_tender_info_from_markdown(markdown_path: str) -> dict:
+    """Extract general tender info from first 5 pages of HSMT markdown."""
+    from app.agents.shared.llm_client import call_llm_json
+
+    try:
+        md_text = Path(markdown_path).read_text()
+        # Take first ~15K chars (roughly 5 pages)
+        md_first = md_text[:15000]
+        result = call_llm_json(
+            step="extract_toc",
+            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG (5 trang đầu HSMT):\n{md_first}',
+            max_tokens=1000,
+        )
+        logger.info(f"[extract_tender_info] Extracted from HSMT: {list(result.keys())}")
+        return result
+    except Exception as e:
+        logger.warning(f"[extract_tender_info] Failed: {e}")
+        return {}
+
+
+def _update_tender_fields(tender_id: str, info: dict):
+    """Auto-fill tender DB fields from extracted info. Only fill empty fields."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+    from app.config import settings
+
+    updates = {}
+    field_map = {
+        "ten_goi_thau": "title",
+        "chu_dau_tu": "procuring_entity",
+        "dia_chi": "procuring_entity_address",
+        "hinh_thuc": "procurement_method",
+        "nguon_von": "funding_source",
+        "ma_tbmt": "tender_code",
+    }
+
+    engine = create_engine(
+        settings.DATABASE_URL_SYNC.replace("postgresql://", "postgresql+psycopg2://"),
+        echo=False,
+    )
+    try:
+        with Session(engine) as session:
+            # Read current tender to only fill empty fields
+            row = session.execute(text(
+                "SELECT title, tender_code, estimated_value, procuring_entity, "
+                "submission_deadline, bid_security_amount, procurement_method, funding_source "
+                "FROM tenders WHERE id = :id"
+            ), {"id": tender_id}).fetchone()
+            if not row:
+                return
+
+            current = dict(zip(
+                ["title", "tender_code", "estimated_value", "procuring_entity",
+                 "submission_deadline", "bid_security_amount", "procurement_method", "funding_source"],
+                row,
+            ))
+
+            set_clauses = []
+            params = {"id": tender_id}
+
+            for info_key, db_field in field_map.items():
+                val = info.get(info_key)
+                if val and not current.get(db_field):
+                    set_clauses.append(f"{db_field} = :{db_field}")
+                    params[db_field] = val
+
+            # Numeric fields
+            if info.get("gia_tri_du_kien") and not current.get("estimated_value"):
+                val = info["gia_tri_du_kien"]
+                if isinstance(val, (int, float)) and val > 0:
+                    set_clauses.append("estimated_value = :estimated_value")
+                    params["estimated_value"] = int(val)
+
+            if info.get("bao_dam_du_thau") and not current.get("bid_security_amount"):
+                val = info["bao_dam_du_thau"]
+                if isinstance(val, (int, float)) and val > 0:
+                    set_clauses.append("bid_security_amount = :bid_security_amount")
+                    params["bid_security_amount"] = int(val)
+
+            if set_clauses:
+                sql = f"UPDATE tenders SET {', '.join(set_clauses)}, updated_at = now() WHERE id = :id"
+                session.execute(text(sql), params)
+                session.commit()
+                logger.info(f"[update_tender_fields] Updated: {', '.join(set_clauses)}")
+    except Exception as e:
+        logger.warning(f"[update_tender_fields] Failed: {e}")
+    finally:
+        engine.dispose()
 
 
 # ============================================================

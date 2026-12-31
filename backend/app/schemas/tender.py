@@ -70,6 +70,20 @@ class TenderListResponse(BaseModel):
     created_at: datetime
 
 
+class TenderUpdate(BaseModel):
+    title: str | None = None
+    tender_code: str | None = None
+    estimated_value: int | None = None
+    procuring_entity: str | None = None
+    submission_deadline: datetime | None = None
+    procurement_method: str | None = None
+    funding_source: str | None = None
+    bid_security_amount: int | None = None
+    contract_duration_days: int | None = None
+    technical_weight: int | None = None
+    price_weight: int | None = None
+
+
 class TenderStatusUpdate(BaseModel):
     status: str
 

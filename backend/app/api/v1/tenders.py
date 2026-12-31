@@ -15,6 +15,7 @@ from app.schemas.tender import (
     TenderListResponse,
     TenderResponse,
     TenderStatusUpdate,
+    TenderUpdate,
 )
 
 router = APIRouter()
@@ -58,6 +59,28 @@ async def get_tender(
     tender = await dal.get_by_id(tender_id)
     if not tender:
         raise NotFoundException("Gói thầu không tồn tại")
+    return TenderResponse.model_validate(tender)
+
+
+@router.patch("/{tender_id}", response_model=TenderResponse)
+async def update_tender(
+    tender_id: uuid.UUID,
+    data: TenderUpdate,
+    session: DBSession,
+    current_user: CurrentUser,
+) -> TenderResponse:
+    """Cập nhật thông tin chung gói thầu."""
+    dal = TenderDAL(session)
+    updates = data.model_dump(exclude_none=True)
+    if not updates:
+        tender = await dal.get_by_id(tender_id)
+        if not tender:
+            raise NotFoundException("Gói thầu không tồn tại")
+        return TenderResponse.model_validate(tender)
+    tender = await dal.update(tender_id, **updates)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+    await session.commit()
     return TenderResponse.model_validate(tender)
 
 

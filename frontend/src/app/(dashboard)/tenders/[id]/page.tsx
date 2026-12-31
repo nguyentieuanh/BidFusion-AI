@@ -1734,6 +1734,47 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
 
   const isDeactivated = tender?.status?.toLowerCase() === "no_bid";
 
+  /* ---- Edit tender info ---- */
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    tender_code: "",
+    procuring_entity: "",
+    estimated_value: "",
+    procurement_method: "",
+    funding_source: "",
+  });
+
+  function openEdit() {
+    if (!tender) return;
+    setEditForm({
+      title: tender.title || "",
+      tender_code: tender.tender_code || "",
+      procuring_entity: tender.procuring_entity || "",
+      estimated_value: tender.estimated_value ? String(tender.estimated_value) : "",
+      procurement_method: tender.procurement_method || "",
+      funding_source: tender.funding_source || "",
+    });
+    setEditOpen(true);
+  }
+
+  const editMutation = useMutation({
+    mutationFn: async () => {
+      const payload: Record<string, unknown> = {};
+      if (editForm.title) payload.title = editForm.title;
+      if (editForm.tender_code) payload.tender_code = editForm.tender_code;
+      if (editForm.procuring_entity) payload.procuring_entity = editForm.procuring_entity;
+      if (editForm.estimated_value) payload.estimated_value = parseInt(editForm.estimated_value) || null;
+      if (editForm.procurement_method) payload.procurement_method = editForm.procurement_method;
+      if (editForm.funding_source) payload.funding_source = editForm.funding_source;
+      return (await apiClient.patch(`/tenders/${id}`, payload)).data;
+    },
+    onSuccess: () => {
+      setEditOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["tender", id] });
+    },
+  });
+
   // Check for analysis errors from backend
   const analysisError = analysisData?.analysis && typeof analysisData.analysis === "object"
     ? (analysisData.analysis as Record<string, unknown>).status === "error"
@@ -1828,6 +1869,9 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
                 </span>
               </>
             )}
+            <button onClick={openEdit} className="p-1 rounded-full hover:bg-[var(--bf-soft)] text-[var(--bf-ink3)] hover:text-[var(--bf-g)] transition-colors cursor-pointer" title="Sửa thông tin">
+              <PenLine className="size-3.5" />
+            </button>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -1904,6 +1948,57 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
                 className="px-5 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-redt)] text-white hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {deactivateMutation.isPending ? "Đang xử lý..." : "Xác nhận bỏ theo dõi"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit tender info modal */}
+      {editOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setEditOpen(false)}>
+          <div className="bg-[var(--bf-card)] rounded-[22px] p-6 w-full max-w-[520px] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-[17px] font-bold mb-4">Thông tin gói thầu</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1 block">Tên gói thầu</label>
+                <input className="w-full rounded-[12px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2.5 text-[13px] font-medium focus:border-[var(--bf-g)] focus:bg-white outline-none"
+                  value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1 block">Mã TBMT</label>
+                <input className="w-full rounded-[12px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2.5 text-[13px] font-medium focus:border-[var(--bf-g)] focus:bg-white outline-none"
+                  value={editForm.tender_code} onChange={(e) => setEditForm({ ...editForm, tender_code: e.target.value })} placeholder="VD: IB2400523001" />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1 block">Chủ đầu tư</label>
+                <input className="w-full rounded-[12px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2.5 text-[13px] font-medium focus:border-[var(--bf-g)] focus:bg-white outline-none"
+                  value={editForm.procuring_entity} onChange={(e) => setEditForm({ ...editForm, procuring_entity: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1 block">Giá trị (VND)</label>
+                <input type="number" className="w-full rounded-[12px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2.5 text-[13px] font-medium focus:border-[var(--bf-g)] focus:bg-white outline-none"
+                  value={editForm.estimated_value} onChange={(e) => setEditForm({ ...editForm, estimated_value: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1 block">Hình thức</label>
+                <input className="w-full rounded-[12px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2.5 text-[13px] font-medium focus:border-[var(--bf-g)] focus:bg-white outline-none"
+                  value={editForm.procurement_method} onChange={(e) => setEditForm({ ...editForm, procurement_method: e.target.value })} placeholder="Đấu thầu rộng rãi" />
+              </div>
+              <div className="col-span-2">
+                <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1 block">Nguồn vốn</label>
+                <input className="w-full rounded-[12px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2.5 text-[13px] font-medium focus:border-[var(--bf-g)] focus:bg-white outline-none"
+                  value={editForm.funding_source} onChange={(e) => setEditForm({ ...editForm, funding_source: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5 pt-4 border-t border-[var(--bf-line)]">
+              <button onClick={() => setEditOpen(false)} className="px-4 py-2 rounded-full text-[13px] font-bold text-[var(--bf-ink2)] hover:bg-[var(--bf-soft)] transition-colors cursor-pointer">Hủy</button>
+              <button
+                onClick={() => editMutation.mutate()}
+                disabled={editMutation.isPending}
+                className="px-5 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-g)] text-white hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {editMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
               </button>
             </div>
           </div>
