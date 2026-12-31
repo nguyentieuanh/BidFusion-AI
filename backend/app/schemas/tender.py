@@ -48,6 +48,8 @@ class TenderResponse(BaseModel):
     status: str
     win_probability: float | None
     win_probability_basis: str | None
+    decision: str | None
+    decision_reason: str | None
     company_id: uuid.UUID
     created_by: uuid.UUID
     created_at: datetime
@@ -70,3 +72,7 @@ class TenderListResponse(BaseModel):
 
 class TenderStatusUpdate(BaseModel):
     status: str
+
+
+class TenderDeactivate(BaseModel):
+    reason: str

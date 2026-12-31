@@ -69,6 +69,8 @@ interface TenderDetail {
   warranty_period: string | null;
   status: string;
   win_probability: number | null;
+  decision: string | null;
+  decision_reason: string | null;
   raw_data: Record<string, unknown> | null;
   ai_analysis_result: Record<string, unknown> | null;
 }
@@ -1690,6 +1692,31 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
     },
   });
 
+  /* ---- Deactivate tender ---- */
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [deactivateReason, setDeactivateReason] = useState("");
+
+  const deactivateMutation = useMutation({
+    mutationFn: async (reason: string) =>
+      (await apiClient.post(`/tenders/${id}/deactivate`, { reason })).data,
+    onSuccess: () => {
+      setDeactivateOpen(false);
+      setDeactivateReason("");
+      queryClient.invalidateQueries({ queryKey: ["tender", id] });
+      queryClient.invalidateQueries({ queryKey: ["tenders"] });
+    },
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: async () => (await apiClient.post(`/tenders/${id}/reactivate`)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tender", id] });
+      queryClient.invalidateQueries({ queryKey: ["tenders"] });
+    },
+  });
+
+  const isDeactivated = tender?.status?.toLowerCase() === "no_bid";
+
   // Check for analysis errors from backend
   const analysisError = analysisData?.analysis && typeof analysisData.analysis === "object"
     ? (analysisData.analysis as Record<string, unknown>).status === "error"
@@ -1799,8 +1826,72 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             )}
             {isAnalyzing ? "AI đang phân tích..." : "Chạy AI phân tích"}
           </button>
+          {isDeactivated ? (
+            <button
+              onClick={() => reactivateMutation.mutate()}
+              disabled={reactivateMutation.isPending}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-g)] shadow-[inset_0_0_0_1.3px_var(--bf-g)] hover:bg-[var(--bf-g)] hover:text-white transition-all duration-200 cursor-pointer"
+            >
+              Theo dõi lại
+            </button>
+          ) : (
+            <button
+              onClick={() => setDeactivateOpen(true)}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-redt)] shadow-[inset_0_0_0_1.3px_var(--bf-redt)] hover:bg-[var(--bf-redt)] hover:text-white transition-all duration-200 cursor-pointer"
+            >
+              Bỏ theo dõi
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Deactivated banner */}
+      {isDeactivated && tender && (
+        <div className="rounded-[14px] p-[14px_18px] bg-[var(--bf-redbg)] flex items-start gap-3">
+          <XCircle className="size-5 text-[var(--bf-redt)] shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-[14px] font-bold text-[var(--bf-redt)]">Đã bỏ theo dõi</p>
+            {tender.decision_reason && (
+              <p className="text-[13px] font-medium text-[var(--bf-redt)] mt-1 opacity-80">
+                Lý do: {tender.decision_reason}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Deactivate dialog */}
+      {deactivateOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDeactivateOpen(false)}>
+          <div className="bg-[var(--bf-card)] rounded-[22px] p-6 w-full max-w-[440px] shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-[17px] font-bold mb-1">Bỏ theo dõi gói thầu</h3>
+            <p className="text-[13px] text-[var(--bf-ink2)] font-medium mb-4">
+              Gói thầu sẽ không hiển thị trong danh sách theo dõi. Bạn có thể theo dõi lại bất cứ lúc nào.
+            </p>
+            <textarea
+              value={deactivateReason}
+              onChange={(e) => setDeactivateReason(e.target.value)}
+              placeholder="Nhập lý do bỏ theo dõi..."
+              className="w-full h-24 rounded-[12px] border border-[var(--bf-line)] bg-[var(--bf-soft)] px-4 py-3 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[var(--bf-redt)] resize-none"
+            />
+            <div className="flex justify-end gap-2 mt-4">
+              <button
+                onClick={() => setDeactivateOpen(false)}
+                className="px-4 py-2 rounded-full text-[13px] font-bold text-[var(--bf-ink2)] hover:bg-[var(--bf-soft)] transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={() => deactivateReason.trim() && deactivateMutation.mutate(deactivateReason.trim())}
+                disabled={!deactivateReason.trim() || deactivateMutation.isPending}
+                className="px-5 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-redt)] text-white hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {deactivateMutation.isPending ? "Đang xử lý..." : "Xác nhận bỏ theo dõi"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Error display */}
       {(analyzeError || analysisError) && (

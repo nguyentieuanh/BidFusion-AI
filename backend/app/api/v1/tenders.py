@@ -11,6 +11,7 @@ from app.dependencies import CurrentUser, DBSession
 from app.models.tender import TenderDocument
 from app.schemas.tender import (
     TenderCreate,
+    TenderDeactivate,
     TenderListResponse,
     TenderResponse,
     TenderStatusUpdate,
@@ -35,6 +36,7 @@ async def list_tenders(
     current_user: CurrentUser,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    include_deactivated: bool = Query(False),
 ) -> list[TenderListResponse]:
     dal = TenderDAL(session)
     if current_user.company_id:
@@ -43,6 +45,8 @@ async def list_tenders(
         )
     else:
         tenders = await dal.get_all(offset=(page - 1) * page_size, limit=page_size)
+    if not include_deactivated:
+        tenders = [t for t in tenders if (t.status or "").upper() != "NO_BID"]
     return [TenderListResponse.model_validate(t) for t in tenders]
 
 
@@ -85,6 +89,61 @@ async def update_tender_status(
     if not tender:
         raise NotFoundException("Gói thầu không tồn tại")
     await session.commit()
+    return TenderResponse.model_validate(tender)
+
+
+@router.post("/{tender_id}/deactivate", response_model=TenderResponse)
+async def deactivate_tender(
+    tender_id: uuid.UUID,
+    data: TenderDeactivate,
+    session: DBSession,
+    current_user: CurrentUser,
+) -> TenderResponse:
+    """Bỏ theo dõi gói thầu kèm lý do."""
+    from datetime import datetime, timezone
+
+    dal = TenderDAL(session)
+    tender = await dal.get_by_id(tender_id)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+    if current_user.company_id and tender.company_id != current_user.company_id:
+        raise ForbiddenException("Bạn không có quyền thao tác gói thầu này")
+
+    await dal.update(
+        tender_id,
+        status="NO_BID",
+        decision="deactivated",
+        decision_reason=data.reason,
+        decision_by=current_user.id,
+        decision_at=datetime.now(timezone.utc),
+    )
+    await session.commit()
+    tender = await dal.get_by_id(tender_id)
+    return TenderResponse.model_validate(tender)
+
+
+@router.post("/{tender_id}/reactivate", response_model=TenderResponse)
+async def reactivate_tender(
+    tender_id: uuid.UUID,
+    session: DBSession,
+    current_user: CurrentUser,
+) -> TenderResponse:
+    """Theo dõi lại gói thầu đã bỏ."""
+    dal = TenderDAL(session)
+    tender = await dal.get_by_id(tender_id)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+
+    # Reactivate to previous meaningful status
+    new_status = "ANALYZED" if tender.ai_analysis_result else "OPEN"
+    await dal.update(
+        tender_id,
+        status=new_status,
+        decision=None,
+        decision_reason=None,
+    )
+    await session.commit()
+    tender = await dal.get_by_id(tender_id)
     return TenderResponse.model_validate(tender)
 
 
