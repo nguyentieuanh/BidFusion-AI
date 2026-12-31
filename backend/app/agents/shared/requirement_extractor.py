@@ -37,6 +37,16 @@ Bao gồm: tính hợp lệ, năng lực kinh nghiệm, năng lực tài chính,
 - VD tốt: "Nhà thầu phải có ít nhất 02 hợp đồng tương tự về cung cấp thiết bị CNTT có giá trị mỗi hợp đồng từ 10 tỷ VND trở lên, đã hoàn thành trong vòng 05 năm gần nhất (tính từ ngày 01/01/2020 đến thời điểm đóng thầu)"
 - VD xấu: "Có hợp đồng tương tự"
 
+## QUY TẮC BẢNG CHẤM ĐIỂM KỸ THUẬT
+- Nếu HSMT có BẢNG CHẤM ĐIỂM (dạng bảng có cột: STT, Nội dung, Điểm tối đa, Thang điểm):
+  * MỖI DÒNG trong bảng = 1 tiêu chí RIÊNG BIỆT (không gộp)
+  * VD: 3.1.1 "Am hiểu chung về phạm vi, qui mô" (2 điểm) = 1 TC
+  * VD: 3.1.2 "Đề xuất kỹ thuật có các nội dung mô tả" (2 điểm) = 1 TC khác
+  * raw_text phải bao gồm CẢ thang điểm/mô tả cách chấm
+  * VD raw_text: "3.1.1 Am hiểu chung về phạm vi, qui mô của gói thầu nêu trong điều khoản tham chiếu. Mô tả đầy đủ (100%) tương đương 2. Không rõ ràng, chưa am hiểu kỹ dự án (50%) tương đương 1. Không thể hiện (0%) tương đương 0."
+  * max_score lấy từ cột "Điểm tối đa"
+- KHÔNG gộp nhóm 3.1 thành 1 tiêu chí — phải tách từng 3.1.1, 3.1.2, 3.1.3
+
 ## PHÂN LOẠI
 - group: "Tư cách" | "Năng lực" | "Tài chính" | "Kỹ thuật"
 - type: "bắt buộc" (đạt/không đạt) | "chấm điểm" (có max_score)
