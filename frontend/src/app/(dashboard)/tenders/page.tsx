@@ -89,6 +89,13 @@ function UploadTenderDialog() {
           headers: { "Content-Type": "multipart/form-data" },
         });
       }
+      // Auto-trigger AI analysis
+      setUploadProgress("Đang khởi chạy AI phân tích...");
+      try {
+        await apiClient.post(`/tenders/${tender.id}/analyze`);
+      } catch {
+        // Ignore analyze errors (e.g. rate limit) — user can retry manually
+      }
       return tender;
     },
     onSuccess: (tender) => {
@@ -249,9 +256,9 @@ function UploadTenderDialog() {
             <div className="w-12 h-12 rounded-full bg-[var(--bf-g2)] grid place-items-center">
               <CheckCircle2 className="size-6 text-[var(--bf-g)]" />
             </div>
-            <p className="text-sm font-semibold">Gói thầu đã được tạo!</p>
+            <p className="text-sm font-semibold">Tải lên thành công!</p>
             <p className="text-[12.5px] text-[var(--bf-ink3)] text-center font-medium">
-              File PDF đã lưu trên hệ thống. Nhấn &quot;Mở gói thầu&quot; để xem và chạy AI phân tích.
+              AI đang phân tích hồ sơ. Nhấn &quot;Mở gói thầu&quot; để theo dõi tiến độ.
             </p>
             <div className="flex gap-2 w-full mt-2">
               <button
