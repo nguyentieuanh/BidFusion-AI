@@ -88,13 +88,21 @@ async def update_tender(
 async def delete_tender(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
 ):
-    """Xóa gói thầu (chỉ draft/no_bid)."""
+    """Xóa gói thầu và tất cả dữ liệu liên quan (chỉ draft/no_bid)."""
+    from sqlalchemy import text as sa_text
+
     dal = TenderDAL(session)
     tender = await dal.get_by_id(tender_id)
     if not tender:
         raise NotFoundException("Gói thầu không tồn tại")
     if tender.status and tender.status.lower() not in ("draft", "no_bid"):
         raise ForbiddenException("Chỉ xóa được gói thầu nháp hoặc đã bỏ theo dõi")
+
+    # Delete related records first (foreign key constraints)
+    tid = str(tender_id)
+    await session.execute(sa_text("DELETE FROM tender_activities WHERE tender_id = :id"), {"id": tid})
+    await session.execute(sa_text("DELETE FROM capability_events WHERE source_tender_id = :id"), {"id": tid})
+    await session.execute(sa_text("DELETE FROM tender_documents WHERE tender_id = :id"), {"id": tid})
     await dal.delete(tender_id)
     await session.commit()
 

@@ -24,7 +24,6 @@ const navGroups: NavGroup[] = [
       { label: "Hồ sơ năng lực", href: "/company", icon: <CircleCheckBig className="size-[18px]" /> },
       { label: "Tìm cơ hội", href: "/tenders", icon: <Search className="size-[18px]" /> },
       { label: "Chiến lược đề xuất", href: "/portfolio", icon: <BarChart3 className="size-[18px]" /> },
-      { label: "Quản lý gói thầu", href: "/tenders/manage", icon: <FolderOpen className="size-[18px]" /> },
       { label: "Kết quả đấu thầu", href: "/results", icon: <Trophy className="size-[18px]" /> },
     ],
   },
@@ -60,6 +59,7 @@ const navGroups: NavGroup[] = [
       {
         label: "Quản trị", href: "/admin/users", icon: <Settings className="size-[18px]" />, adminOnly: true,
         subs: [
+          { label: "Quản lý gói thầu", href: "/tenders/manage", icon: <FolderOpen className="size-[16px]" /> },
           { label: "Nhiệm vụ AI", href: "/settings/ai", icon: <Sparkles className="size-[16px]" /> },
           { label: "Người dùng", href: "/admin/users", icon: <Users className="size-[16px]" /> },
           { label: "Vai trò và quyền", href: "/settings/roles", icon: <Shield className="size-[16px]" /> },
