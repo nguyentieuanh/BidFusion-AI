@@ -395,12 +395,23 @@ def node_save_results(state: PipelineState) -> dict:
     for pdf in state.get("pdf_files", []):
         pdf_routing.append({"file_name": pdf["file_name"], "role": pdf.get("role", "hsmt")})
 
+    # Load full extraction if available
+    extraction = {}
+    work_dir = state.get("work_dir", "")
+    md_path = state.get("markdown_path", "")
+    if work_dir and md_path:
+        from app.agents.shared.requirement_extractor import get_full_extraction
+        extraction = get_full_extraction(md_path, work_dir)
+
     analysis_result = {
         "status": "completed",
         "pdf_routing": pdf_routing,
         "tender_info": state.get("tender_info", {}),
         "toc": state.get("toc", {}),
         "requirements": state.get("requirements", []),
+        "documents_required": extraction.get("documents_required", []),
+        "technical_specs": extraction.get("technical_specs", []),
+        "commercial_terms": extraction.get("commercial_terms", {}),
         "matching": {
             "matching_results": state.get("matching_results", []),
             "summary": state.get("matching_summary", {}),
