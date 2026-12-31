@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MAX_CALLS = 60   # per minute
 DEFAULT_WINDOW = 60      # seconds
 
-ANALYSIS_MAX_CALLS = 5   # max 5 analysis triggers per hour
+ANALYSIS_MAX_CALLS = 20  # max 20 analysis triggers per hour
 ANALYSIS_WINDOW = 3600
 
 
