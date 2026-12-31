@@ -113,8 +113,14 @@ PIPELINE_STEPS = {
     "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"]},
 }
 
-# Runtime per-step provider config (not persisted across restarts)
-_step_providers: dict[str, str] = {}
+# Default per-step providers: small tasks → smartbot, large → gemini
+_step_providers: dict[str, str] = {
+    "extract_toc": "smartbot",
+    "extract_requirements": "gemini",  # needs >100K context
+    "match_evidence": "smartbot",
+    "calculate_win": "smartbot",
+    "reevaluate": "smartbot",
+}
 
 
 def get_step_provider(step: str) -> str:
