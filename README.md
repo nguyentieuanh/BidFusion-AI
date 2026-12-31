@@ -12,8 +12,10 @@
 | Vector DB | Qdrant (semantic search, RAG) |
 | Cache | Redis 7 |
 | File Storage | MinIO (S3-compatible) |
-| AI/LLM | Gemini 3.5 Flash (LLM), Azure text-embedding-3-large (embeddings) |
+| AI/LLM | VNPT SmartBot (task nhỏ) + Gemini Flash (task lớn), cấu hình per-step |
+| Embeddings | Azure text-embedding-3-large (3072 dims) |
 | AI Pipeline | LangGraph StateGraph (understand + verify sub-graphs) |
+| PDF Routing | Multi-PDF upload, AI classify theo loại file |
 | OCR | VNPT SmartReader (scanned PDFs), PyMuPDF (text-based PDFs) |
 
 ## Architecture
@@ -294,6 +296,10 @@ Complete activity → Embed evidence → Qdrant
 | GET | /api/v1/companies/{id}/capability-events | HSNL changelog |
 | POST | /api/v1/companies/{id}/reevaluate-all | Re-evaluate all ANALYZED tenders |
 | GET | /api/v1/monitoring/cost-summary | API cost dashboard (admin) |
+| GET/POST | /api/v1/monitoring/llm-provider | Xem/chuyển LLM provider per step |
+| POST | /api/v1/monitoring/llm-provider/default | Set default provider |
+| DELETE | /api/v1/tenders/{id} | Xóa gói thầu (draft/no_bid only) |
+| PATCH | /api/v1/tenders/{id} | Cập nhật thông tin chung |
 | GET/POST/PUT/DELETE | /api/v1/ai-tasks | AI task config CRUD |
 | GET/POST | /api/v1/users | User management (admin) |
 
@@ -330,13 +336,19 @@ After running seed scripts:
 See `.env.example` for full list. Required:
 - `DATABASE_URL` — PostgreSQL connection (asyncpg)
 - `DATABASE_URL_SYNC` — PostgreSQL connection (psycopg2, for background threads)
-- `API_KEY` — Gemini API key (for LLM calls)
+- `API_KEY` — Gemini API key (extract_requirements cần Gemini context lớn)
 - `AZURE_DI_ENDPOINT` + `AZURE_DI_KEY` — Azure embedding API
 - `JWT_SECRET_KEY` — JWT signing key
 
+VNPT SmartBot (mặc định cho task nhỏ):
+- `SMARTBOT_ACCESS_TOKEN` — VNPT SmartBot access token
+- `SMARTBOT_BOT_ID` — Bot ID
+- `SMARTBOT_TOKEN_ID` — Token ID (optional)
+- `SMARTBOT_TOKEN_KEY` — Token key (optional)
+
 Optional:
 - `VNPT_API_KEY` — VNPT SmartReader OCR (for scanned PDFs)
-- `SMARTBOT_BOT_ID` — VNPT SmartBot (alternative LLM)
+- `LLM_PROVIDER` — Global default: "gemini" or "smartbot"
 - `QDRANT_URL` — Qdrant server (default: http://localhost:6333)
 - `REDIS_URL` — Redis server (default: redis://localhost:6379)
 
