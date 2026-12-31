@@ -465,21 +465,38 @@ function ExtractionTab({
 
   /* Empty state */
   if (sortedGroups.length === 0) {
+    const isCompleted = analysis?.status === "completed" || analysis?.status === "analyzed";
     return (
       <div className="space-y-[14px]">
-        {Object.entries(GROUP_CONFIG).slice(0, 4).map(([key, cfg]) => (
-          <div key={key} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-            <header className="flex items-center gap-2 mb-[14px]">
-              <span className="text-[var(--bf-g)]">{cfg.icon}</span>
-              <h2 className="text-[13px] font-bold tracking-wide">{cfg.title}</h2>
-            </header>
-            <div className="rounded-[14px] bg-[var(--bf-soft)] p-4 text-center">
-              <p className="text-[13px] text-[var(--bf-ink3)] italic font-medium">
-                Chờ AI bóc tách...
-              </p>
+        {isCompleted ? (
+          <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
+            <div className="rounded-[14px] bg-[var(--bf-ambg)] p-4 flex items-start gap-3">
+              <AlertTriangle className="size-5 text-[var(--bf-amt)] shrink-0 mt-0.5" />
+              <div>
+                <p className="text-[14px] font-bold text-[var(--bf-amt)]">Không trích xuất được tiêu chí</p>
+                <p className="text-[13px] text-[var(--bf-amt)] font-medium mt-1 opacity-80">
+                  AI đã phân tích xong nhưng không tìm thấy tiêu chí đánh giá trong HSMT.
+                  Có thể do file PDF là bản scan hoặc nội dung không phải HSMT chuẩn.
+                  Hãy thử tải lên lại file PDF rõ hơn rồi chạy lại phân tích.
+                </p>
+              </div>
             </div>
           </div>
-        ))}
+        ) : (
+          Object.entries(GROUP_CONFIG).slice(0, 4).map(([key, cfg]) => (
+            <div key={key} className="bg-[var(--bf-card)] rounded-[22px] p-5">
+              <header className="flex items-center gap-2 mb-[14px]">
+                <span className="text-[var(--bf-g)]">{cfg.icon}</span>
+                <h2 className="text-[13px] font-bold tracking-wide">{cfg.title}</h2>
+              </header>
+              <div className="rounded-[14px] bg-[var(--bf-soft)] p-4 text-center">
+                <p className="text-[13px] text-[var(--bf-ink3)] italic font-medium">
+                  Chờ AI bóc tách...
+                </p>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     );
   }
