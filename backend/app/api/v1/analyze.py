@@ -262,6 +262,13 @@ async def analyze_tender(
     if tender.status and tender.status.lower() == "analyzing":
         return {"message": "Gói thầu đang được phân tích", "tender_id": str(tender_id), "status": "analyzing"}
 
+    # Reset old AI-generated activities when re-analyzing
+    from app.dal.activity_dal import ActivityDAL
+    activity_dal = ActivityDAL(session)
+    deleted_count = await activity_dal.delete_ai_generated(tender_id)
+    if deleted_count:
+        logger.info(f"Reset {deleted_count} AI-generated activities for tender {tender_id}")
+
     await dal.update(tender_id, status="ANALYZING")
     await session.commit()
 
