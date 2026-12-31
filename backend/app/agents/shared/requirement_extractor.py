@@ -29,6 +29,14 @@ CRITERIA_PROMPT = """Bạn là AI chuyên phân tích hồ sơ mời thầu (HSM
 Đọc văn bản HSMT và trích xuất TẤT CẢ tiêu chí đánh giá nhà thầu.
 Bao gồm: tính hợp lệ, năng lực kinh nghiệm, năng lực tài chính, kỹ thuật.
 
+## YÊU CẦU QUAN TRỌNG VỀ raw_text
+- raw_text phải LẤY NGUYÊN VĂN từ HSMT, CÀNG CHI TIẾT CÀNG TỐT
+- KHÔNG tóm tắt, KHÔNG rút gọn — giữ nguyên nội dung gốc
+- Nếu tiêu chí dài nhiều dòng → lấy đầy đủ cả đoạn
+- Bao gồm: điều kiện cụ thể, con số, ngưỡng, thời hạn, ngoại lệ
+- VD tốt: "Nhà thầu phải có ít nhất 02 hợp đồng tương tự về cung cấp thiết bị CNTT có giá trị mỗi hợp đồng từ 10 tỷ VND trở lên, đã hoàn thành trong vòng 05 năm gần nhất (tính từ ngày 01/01/2020 đến thời điểm đóng thầu)"
+- VD xấu: "Có hợp đồng tương tự"
+
 ## PHÂN LOẠI
 - group: "Tư cách" | "Năng lực" | "Tài chính" | "Kỹ thuật"
 - type: "bắt buộc" (đạt/không đạt) | "chấm điểm" (có max_score)
@@ -46,12 +54,12 @@ Bao gồm: tính hợp lệ, năng lực kinh nghiệm, năng lực tài chính,
 - source_section: E-BDL / E-CDNT / TCDG / E-YCKT / E-HĐ
 
 ## OUTPUT — JSON array:
-[{"id":"TC-001","raw_text":"nguyên văn","group":"Năng lực","type":"bắt buộc",
-  "max_score":null,"parsed_params":{"min_count":2,"min_value":null,"time_window_years":5,
-  "certification":null,"scope":"..."},"source_page":21,"source_bbox":null,
+[{"id":"TC-001","raw_text":"nguyên văn ĐẦY ĐỦ CHI TIẾT từ HSMT","group":"Năng lực","type":"bắt buộc",
+  "max_score":null,"parsed_params":{"min_count":2,"min_value":10000000000,"time_window_years":5,
+  "certification":null,"scope":"cung cấp thiết bị CNTT"},"source_page":21,"source_bbox":null,
   "source_section":"TCDG","confidence":0.95,"ambiguity":null}]
 
-Trích xuất ĐẦY ĐỦ, không bỏ sót.
+Trích xuất ĐẦY ĐỦ, không bỏ sót. raw_text phải chi tiết để so khớp với hồ sơ năng lực doanh nghiệp.
 
 ## NỘI DUNG HSMT:
 """
@@ -132,6 +140,7 @@ FULL_EXTRACT_PROMPT = """Bạn là AI chuyên phân tích hồ sơ mời thầu 
 - group: "Tư cách" | "Năng lực" | "Tài chính" | "Kỹ thuật"
 - type: "bắt buộc" | "chấm điểm"
 - Trích xuất tham số: min_count, min_value, time_window_years, certification, scope
+- raw_text phải LẤY NGUYÊN VĂN ĐẦY ĐỦ CHI TIẾT từ HSMT, KHÔNG tóm tắt, KHÔNG rút gọn
 
 ### 2. HỒ SƠ CẦN NỘP (documents_required)
 - Tất cả tài liệu nhà thầu phải chuẩn bị
