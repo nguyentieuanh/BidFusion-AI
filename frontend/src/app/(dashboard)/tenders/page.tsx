@@ -5,19 +5,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import apiClient from "@/lib/api-client";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   Loader2,
   Search,
   Plus,
   Upload,
   FileText,
   CheckCircle2,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -142,17 +136,26 @@ function UploadTenderDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose(); else setOpen(true); }}>
-      <DialogTrigger className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200 active:scale-[0.96]">
-          <Plus className="size-[18px]" />
-          Thêm gói thầu
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-md rounded-[26px] p-[26px]">
-        <DialogHeader>
-          <DialogTitle className="text-[17px] font-bold tracking-[-0.015em]">
-            {step === "done" ? "Tải lên thành công" : "Thêm gói thầu mới"}
-          </DialogTitle>
-        </DialogHeader>
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200 active:scale-[0.96] cursor-pointer"
+      >
+        <Plus className="size-[18px]" />
+        Thêm gói thầu
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={handleClose}>
+          <div className="bg-[var(--bf-card)] rounded-[26px] p-[26px] w-full max-w-md shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-[17px] font-bold tracking-[-0.015em]">
+                {step === "done" ? "Tải lên thành công" : "Thêm gói thầu mới"}
+              </h2>
+              <button onClick={handleClose} className="w-[30px] h-[30px] rounded-full grid place-items-center hover:bg-[var(--bf-soft)] text-[var(--bf-ink3)] cursor-pointer">
+                <X className="size-[16px]" />
+              </button>
+            </div>
 
         {step === "form" && (
           <div className="flex flex-col gap-4 pt-2">
@@ -261,8 +264,10 @@ function UploadTenderDialog() {
             </div>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
