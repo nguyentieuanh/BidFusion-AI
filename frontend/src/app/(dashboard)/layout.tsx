@@ -106,7 +106,11 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             {visibleItems.map((item) => {
               const hasSubs = item.subs && item.subs.length > 0;
               const isExpanded = expanded[item.label] || (hasSubs && item.subs!.some(s => pathname.startsWith(s.href)));
-              const isActive = !hasSubs && (pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/")));
+              const allHrefs = navGroups.flatMap(g => g.items.filter(i => !i.subs).map(i => i.href));
+              const bestMatch = allHrefs
+                .filter(h => pathname === h || pathname.startsWith(h + "/"))
+                .sort((a, b) => b.length - a.length)[0];
+              const isActive = !hasSubs && item.href === bestMatch;
 
               if (hasSubs) {
                 return (
