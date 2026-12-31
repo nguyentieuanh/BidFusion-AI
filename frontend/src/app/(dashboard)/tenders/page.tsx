@@ -119,9 +119,12 @@ function UploadTenderDialog() {
     setUploadProgress("");
   }
 
+  const isPickingFile = useRef(false);
+
   function handleFileSelect(selected: FileList | null) {
-    if (!selected) return;
-    setFiles((prev) => [...prev, ...Array.from(selected)]);
+    if (!selected || selected.length === 0) return;
+    const newFiles = Array.from(selected);
+    setFiles((prev) => [...prev, ...newFiles]);
   }
 
   function removeFile(index: number) {
@@ -146,7 +149,7 @@ function UploadTenderDialog() {
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={handleClose}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => { if (!isPickingFile.current) handleClose(); }}>
           <div className="bg-[var(--bf-card)] rounded-[26px] p-[26px] w-full max-w-md shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-[17px] font-bold tracking-[-0.015em]">
@@ -200,7 +203,7 @@ function UploadTenderDialog() {
               <button
                 type="button"
                 className="border-[1.6px] border-dashed border-[var(--bf-n2)] rounded-[18px] p-[18px] text-center w-full font-semibold transition-all hover:bg-[var(--bf-inv)] hover:text-white hover:border-[var(--bf-ink)] cursor-pointer"
-                onClick={() => fileRef.current?.click()}
+                onClick={() => { isPickingFile.current = true; fileRef.current?.click(); }}
               >
                 <Upload className="size-6 text-[var(--bf-ink3)] mx-auto mb-1.5" />
                 <span className="block text-[13px]">
@@ -214,7 +217,10 @@ function UploadTenderDialog() {
                 accept=".pdf,.docx,.doc"
                 multiple
                 className="hidden"
-                onChange={(e) => { handleFileSelect(e.target.files); e.target.value = ""; }}
+                onChange={(e) => {
+                  handleFileSelect(e.target.files);
+                  setTimeout(() => { e.target.value = ""; isPickingFile.current = false; }, 100);
+                }}
               />
             </div>
 
