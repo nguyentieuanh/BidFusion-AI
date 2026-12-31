@@ -430,10 +430,10 @@ function ParsedParamsTags({ params }: { params: ParsedParams }) {
 /*  Source page button                                                  */
 /* ------------------------------------------------------------------ */
 
-function SourceButton({ page, onClick }: { page: number; onClick: (page: number) => void }) {
+function SourceButton({ page, searchText, onClick }: { page: number; searchText?: string; onClick: (page: number, searchText?: string) => void }) {
   return (
     <button
-      onClick={() => onClick(page)}
+      onClick={() => onClick(page, searchText)}
       className="text-[12px] font-bold text-[var(--bf-g)] bg-[var(--bf-n1)] rounded-[7px] px-2 py-[1px] hover:bg-[var(--bf-inv)] hover:text-white transition-colors cursor-pointer shrink-0"
     >
       p.{page}
@@ -450,7 +450,7 @@ function ExtractionTab({
   onSourceClick,
 }: {
   analysis: AIAnalysis | null;
-  onSourceClick: (page: number) => void;
+  onSourceClick: (page: number, searchText?: string) => void;
 }) {
   const requirements = analysis?.requirements || [];
 
@@ -528,7 +528,7 @@ function ExtractionTab({
                         <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{req.id}</span>
                         {typeBadge(req.type)}
                         {req.source_page > 0 && (
-                          <SourceButton page={req.source_page} onClick={onSourceClick} />
+                          <SourceButton page={req.source_page} searchText={req.raw_text} onClick={onSourceClick} />
                         )}
                         {req.source_section && (
                           <span className="text-[11px] font-medium text-[var(--bf-ink3)]">{req.source_section}</span>
@@ -574,7 +574,7 @@ function MatchingTab({
   tenderId,
 }: {
   analysis: AIAnalysis | null;
-  onSourceClick: (page: number) => void;
+  onSourceClick: (page: number, searchText?: string) => void;
   tenderId: string;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -743,7 +743,7 @@ function MatchingTab({
                       )}
                       {typeBadge(mr.type)}
                       {mr.source_page > 0 && (
-                        <SourceButton page={mr.source_page} onClick={onSourceClick} />
+                        <SourceButton page={mr.source_page} searchText={mr.raw_text} onClick={onSourceClick} />
                       )}
                     </div>
                     <p className="text-[12.5px] text-[var(--bf-ink2)] mt-1 line-clamp-2 font-medium">{mr.raw_text}</p>
@@ -954,7 +954,7 @@ function ActivitiesTab({
   onSourceClick,
 }: {
   tenderId: string;
-  onSourceClick: (page: number) => void;
+  onSourceClick: (page: number, searchText?: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -1793,15 +1793,28 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
   });
 
   /* ---- Navigate PDF to page ---- */
-  const navigatePdfToPage = useCallback((page: number) => {
+  const [pdfSearch, setPdfSearch] = useState<string | null>(null);
+
+  const navigatePdfToPage = useCallback((page: number, searchText?: string) => {
     setPdfPage(page);
+    setPdfSearch(searchText || null);
   }, []);
 
-  /* Build PDF URL with page fragment */
+  /* Build PDF URL with page + search fragment */
   const basePdfUrl = mounted && token
     ? `${process.env.NEXT_PUBLIC_API_URL}/tenders/${id}/pdf?token=${token}`
     : null;
-  const pdfUrl = basePdfUrl ? (pdfPage ? `${basePdfUrl}#page=${pdfPage}` : basePdfUrl) : null;
+  const pdfFragment = (() => {
+    if (!pdfPage) return "";
+    let frag = `#page=${pdfPage}`;
+    if (pdfSearch) {
+      // Extract first 5 words for search highlight
+      const words = pdfSearch.replace(/[^\w\sàáạảãăắằặẳẵâấầậẩẫđèéẹẻẽêếềệểễìíịỉĩòóọỏõôốồộổỗơớờợởỡùúụủũưứừựửữỳýỵỷỹ]/gi, "").split(/\s+/).slice(0, 5).join(" ");
+      if (words.length > 3) frag += `&search=${encodeURIComponent(words)}`;
+    }
+    return frag;
+  })();
+  const pdfUrl = basePdfUrl ? `${basePdfUrl}${pdfFragment}` : null;
 
   /* Derived state */
   const isAnalyzing = isAnalyzingStatus(analysisData?.status) || analyzeMutation.isPending || isPolling;
