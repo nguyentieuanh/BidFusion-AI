@@ -12,7 +12,8 @@ class PipelineState(TypedDict, total=False):
     tender_code: str
     estimated_value: int
     procuring_entity: str
-    pdf_path: str
+    pdf_path: str          # primary PDF (for backward compat)
+    pdf_files: list[dict]  # all PDFs: [{file_name, file_path, local_path, role}]
     work_dir: str
     capabilities: dict
 
@@ -22,6 +23,7 @@ class PipelineState(TypedDict, total=False):
     extraction_method: str
     toc: dict
     requirements: list[dict]
+    tender_info: dict      # extracted from "thông báo mời thầu" if available
 
     # Stage 2: Verify
     capability_collection: str

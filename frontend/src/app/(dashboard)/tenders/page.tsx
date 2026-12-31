@@ -75,18 +75,22 @@ function UploadTenderDialog() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [step, setStep] = useState<"form" | "uploading" | "done">("form");
+  const [uploadProgress, setUploadProgress] = useState("");
   const [createdId, setCreatedId] = useState<string | null>(null);
 
   const createMutation = useMutation({
     mutationFn: async () => {
+      const firstName = files[0]?.name?.replace(/\.(pdf|docx?)$/i, "") || "Gói thầu mới";
       const { data: tender } = await apiClient.post("/tenders", {
-        title: title || file?.name?.replace(".pdf", "") || "Gói thầu mới",
+        title: title || firstName,
       });
-      if (file) {
+      // Upload all files
+      for (let i = 0; i < files.length; i++) {
+        setUploadProgress(`Đang tải file ${i + 1}/${files.length}: ${files[i].name}`);
         const formData = new FormData();
-        formData.append("file", file);
+        formData.append("file", files[i]);
         await apiClient.post(`/tenders/${tender.id}/upload`, formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
@@ -101,7 +105,7 @@ function UploadTenderDialog() {
   });
 
   function handleSubmit() {
-    if (!file) return;
+    if (files.length === 0) return;
     setStep("uploading");
     createMutation.mutate();
   }
@@ -109,9 +113,19 @@ function UploadTenderDialog() {
   function handleClose() {
     setOpen(false);
     setTitle("");
-    setFile(null);
+    setFiles([]);
     setStep("form");
     setCreatedId(null);
+    setUploadProgress("");
+  }
+
+  function handleFileSelect(selected: FileList | null) {
+    if (!selected) return;
+    setFiles((prev) => [...prev, ...Array.from(selected)]);
+  }
+
+  function removeFile(index: number) {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
   }
 
   function handleOpenTender() {
@@ -151,42 +165,57 @@ function UploadTenderDialog() {
             <div className="flex flex-col gap-[7px]">
               <label className="flex items-center gap-[6px] font-semibold text-[13px]">
                 File HSMT (PDF) <span className="text-[var(--bf-red)] font-extrabold" style={{ fontStyle: "normal" }}>*</span>
+                <span className="text-[var(--bf-ink3)] font-medium ml-1">Có thể chọn nhiều file</span>
               </label>
+
+              {/* File list */}
+              {files.length > 0 && (
+                <div className="space-y-1.5 mb-1">
+                  {files.map((f, i) => (
+                    <div key={i} className="flex items-center gap-2 bg-[var(--bf-soft)] rounded-[10px] px-3 py-2">
+                      <FileText className="size-4 text-[var(--bf-red)] shrink-0" />
+                      <span className="text-[12.5px] font-medium flex-1 truncate">{f.name}</span>
+                      <span className="text-[11px] text-[var(--bf-ink3)] font-medium shrink-0">{(f.size / 1024 / 1024).toFixed(1)} MB</span>
+                      <button
+                        onClick={() => removeFile(i)}
+                        className="text-[var(--bf-ink3)] hover:text-[var(--bf-red)] transition-colors cursor-pointer"
+                      >
+                        <span className="text-[14px] font-bold">&times;</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Drop zone */}
               <button
                 type="button"
-                className="border-[1.6px] border-dashed border-[var(--bf-n2)] rounded-[18px] p-[22px] text-center w-full font-semibold transition-all hover:bg-[var(--bf-inv)] hover:text-white hover:border-[var(--bf-ink)]"
+                className="border-[1.6px] border-dashed border-[var(--bf-n2)] rounded-[18px] p-[18px] text-center w-full font-semibold transition-all hover:bg-[var(--bf-inv)] hover:text-white hover:border-[var(--bf-ink)] cursor-pointer"
                 onClick={() => fileRef.current?.click()}
               >
-                {file ? (
-                  <>
-                    <FileText className="size-8 text-[var(--bf-red)] mx-auto mb-2" />
-                    <span className="block text-sm font-medium">{file.name}</span>
-                    <small className="block font-medium opacity-70">{(file.size / 1024 / 1024).toFixed(1)} MB</small>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="size-8 text-[var(--bf-ink3)] mx-auto mb-2" />
-                    <span className="block text-sm">Kéo thả hoặc nhấn để chọn file PDF</span>
-                    <small className="block font-medium opacity-70">PDF, DOCX - Tối đa 50MB</small>
-                  </>
-                )}
+                <Upload className="size-6 text-[var(--bf-ink3)] mx-auto mb-1.5" />
+                <span className="block text-[13px]">
+                  {files.length > 0 ? "Thêm file khác" : "Kéo thả hoặc nhấn để chọn file PDF"}
+                </span>
+                <small className="block font-medium opacity-70 text-[12px]">PDF, DOCX - Tối đa 50MB/file</small>
               </button>
               <input
                 ref={fileRef}
                 type="file"
                 accept=".pdf,.docx,.doc"
+                multiple
                 className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={(e) => { handleFileSelect(e.target.files); e.target.value = ""; }}
               />
             </div>
 
             <button
               onClick={handleSubmit}
-              disabled={!file}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200 active:scale-[0.96] disabled:opacity-45 disabled:pointer-events-none w-full"
+              disabled={files.length === 0}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200 active:scale-[0.96] disabled:opacity-45 disabled:pointer-events-none w-full cursor-pointer"
             >
               <Upload className="size-[18px]" />
-              Tải lên và phân tích
+              Tải lên {files.length > 1 ? `${files.length} file` : ""} và phân tích
             </button>
           </div>
         )}
@@ -195,7 +224,7 @@ function UploadTenderDialog() {
           <div className="flex flex-col items-center gap-3 py-8">
             <Loader2 className="size-8 animate-spin text-[var(--bf-g)]" />
             <p className="text-sm font-semibold">Đang tải lên và lưu trữ...</p>
-            <p className="text-[12.5px] text-[var(--bf-ink3)] font-medium">{file?.name}</p>
+            <p className="text-[12.5px] text-[var(--bf-ink3)] font-medium">{uploadProgress || `${files.length} file`}</p>
           </div>
         )}
 

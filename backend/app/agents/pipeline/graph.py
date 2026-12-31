@@ -51,27 +51,43 @@ def node_load_data(state: PipelineState) -> dict:
 
             title, code, value, entity, company_id = row
 
-            doc_row = session.execute(text(
+            doc_rows = session.execute(text(
                 "SELECT file_name, file_path FROM tender_documents "
-                "WHERE tender_id = :id AND content_type = 'application/pdf' LIMIT 1"
-            ), {"id": state["tender_id"]}).fetchone()
-            if not doc_row:
+                "WHERE tender_id = :id AND content_type = 'application/pdf' "
+                "ORDER BY created_at"
+            ), {"id": state["tender_id"]}).fetchall()
+            if not doc_rows:
                 return {"errors": ["No PDF document"], "status": "error"}
-
-            file_name, file_path = doc_row
 
             # Load capabilities
             capabilities = _load_capabilities(session, str(company_id))
 
-        pdf_data = minio_client.download_file(file_path)
         work_dir = Path(tempfile.mkdtemp(prefix=f"bf_{state['tender_id'][:8]}_"))
-        pdf_path = work_dir / file_name
-        pdf_path.write_bytes(pdf_data)
+
+        # Download all PDFs
+        pdf_files = []
+        for file_name, file_path in doc_rows:
+            pdf_data = minio_client.download_file(file_path)
+            local_path = work_dir / file_name
+            local_path.write_bytes(pdf_data)
+            pdf_files.append({
+                "file_name": file_name,
+                "file_path": file_path,
+                "local_path": str(local_path),
+            })
+
+        # Route PDFs (single file → skip routing)
+        from app.agents.shared.pdf_router import route_pdfs
+        pdf_files = route_pdfs(pdf_files)
+
+        # Primary PDF = first "hsmt" role file
+        primary = next((p for p in pdf_files if p["role"] == "hsmt"), pdf_files[0])
 
         return {
             "tender_title": title, "tender_code": code, "estimated_value": value,
             "procuring_entity": entity, "company_id": str(company_id),
-            "pdf_path": str(pdf_path), "work_dir": str(work_dir),
+            "pdf_path": primary["local_path"], "pdf_files": pdf_files,
+            "work_dir": str(work_dir),
             "capabilities": capabilities,
             "current_node": "load_data",
             "node_timings": {**state.get("node_timings", {}), "load_data": round(time.time() - t0, 1)},
@@ -114,24 +130,91 @@ def node_run_understand(state: PipelineState) -> dict:
     logger.info("[pipeline/run_understand]")
     t0 = time.time()
 
-    sub_graph = build_understand_graph().compile()
-    sub_state = sub_graph.invoke({
-        "pdf_path": state["pdf_path"],
-        "work_dir": state["work_dir"],
-        "errors": [],
-        "node_timings": {},
-    })
+    pdf_files = state.get("pdf_files", [])
+    all_requirements: list[dict] = []
+    tender_info: dict = {}
+    primary_sub_state: dict = {}
+
+    for pdf in pdf_files:
+        role = pdf.get("role", "hsmt")
+
+        if role == "hsmt":
+            # Main HSMT → full pipeline (PDF → TOC → requirements)
+            logger.info(f"[understand] Processing HSMT: {pdf['file_name']}")
+            sub_graph = build_understand_graph().compile()
+            sub_state = sub_graph.invoke({
+                "pdf_path": pdf["local_path"],
+                "work_dir": state["work_dir"],
+                "errors": [],
+                "node_timings": {},
+            })
+            primary_sub_state = sub_state
+            all_requirements.extend(sub_state.get("requirements", []))
+
+        elif role == "thong_bao":
+            # Thông báo mời thầu → extract tender metadata
+            logger.info(f"[understand] Processing TBMT: {pdf['file_name']}")
+            tender_info = _extract_tender_info(pdf["local_path"], state["work_dir"])
+
+        elif role == "ky_thuat":
+            # Yêu cầu kỹ thuật → extract as additional requirements
+            logger.info(f"[understand] Processing KT: {pdf['file_name']}")
+            sub_graph = build_understand_graph().compile()
+            sub_state = sub_graph.invoke({
+                "pdf_path": pdf["local_path"],
+                "work_dir": state["work_dir"],
+                "errors": [],
+                "node_timings": {},
+            })
+            # Merge requirements, offset IDs to avoid collision
+            kt_reqs = sub_state.get("requirements", [])
+            offset = len(all_requirements)
+            for i, req in enumerate(kt_reqs):
+                req["id"] = f"KT-{offset + i + 1:03d}"
+                req["group"] = req.get("group") or "Kỹ thuật"
+            all_requirements.extend(kt_reqs)
+
+        else:
+            logger.info(f"[understand] Skipping: {pdf['file_name']} (role={role})")
 
     return {
-        "markdown_path": sub_state.get("markdown_path"),
-        "total_pages": sub_state.get("total_pages"),
-        "extraction_method": sub_state.get("extraction_method"),
-        "toc": sub_state.get("toc"),
-        "requirements": sub_state.get("requirements", []),
+        "markdown_path": primary_sub_state.get("markdown_path"),
+        "total_pages": primary_sub_state.get("total_pages"),
+        "extraction_method": primary_sub_state.get("extraction_method"),
+        "toc": primary_sub_state.get("toc"),
+        "requirements": all_requirements,
+        "tender_info": tender_info,
         "current_node": "run_understand",
-        "node_timings": {**state.get("node_timings", {}), **sub_state.get("node_timings", {}),
+        "node_timings": {**state.get("node_timings", {}), **primary_sub_state.get("node_timings", {}),
                          "run_understand_total": round(time.time() - t0, 1)},
     }
+
+
+def _extract_tender_info(pdf_path: str, work_dir: str) -> dict:
+    """Extract general tender info from TBMT PDF (thông báo mời thầu)."""
+    from app.agents.shared.pdf_pipeline import process_pdf
+    from app.agents.shared.llm_client import call_llm_json
+
+    try:
+        extraction = process_pdf(pdf_path, output_dir=work_dir)
+        md_text = Path(extraction.markdown_path).read_text()[:20000]
+
+        result = call_llm_json(
+            step="extract_toc",
+            prompt=(
+                'Trích xuất thông tin chung từ thông báo mời thầu. Trả JSON:\n'
+                '{"ten_goi_thau":"","chu_dau_tu":"","dia_chi":"","gia_tri_du_kien":0,'
+                '"thoi_gian_nop":"","thoi_gian_mo":"","thoi_gian_hop_le":"","hinh_thuc":"",\n'
+                '"nguon_von":"","thoi_gian_thuc_hien":"","bao_dam_du_thau":0,"lien_he":""}\n\n'
+                f'NỘI DUNG:\n{md_text}'
+            ),
+            max_tokens=1000,
+        )
+        logger.info(f"[extract_tender_info] Extracted: {list(result.keys())}")
+        return result
+    except Exception as e:
+        logger.warning(f"[extract_tender_info] Failed: {e}")
+        return {}
 
 
 # ============================================================
@@ -196,8 +279,15 @@ def node_save_results(state: PipelineState) -> dict:
     cost_summary = get_tracker().summary()
     win_prob = state.get("win_probability", {})
 
+    # PDF routing info
+    pdf_routing = []
+    for pdf in state.get("pdf_files", []):
+        pdf_routing.append({"file_name": pdf["file_name"], "role": pdf.get("role", "hsmt")})
+
     analysis_result = {
         "status": "completed",
+        "pdf_routing": pdf_routing,
+        "tender_info": state.get("tender_info", {}),
         "toc": state.get("toc", {}),
         "requirements": state.get("requirements", []),
         "matching": {
