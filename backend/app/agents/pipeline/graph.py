@@ -100,7 +100,7 @@ def node_load_data(state: PipelineState) -> dict:
 # Node: run_understand — calls Stage 1 sub-graph
 # ============================================================
 
-def _update_progress(tender_id: str, current_node: str, step: int, total_steps: int = 5):
+def _update_progress(tender_id: str, current_node: str, step: int, total_steps: int = 8):
     """Update tender with current pipeline progress so frontend can poll it."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
@@ -126,7 +126,7 @@ def _update_progress(tender_id: str, current_node: str, step: int, total_steps: 
 def node_run_understand(state: PipelineState) -> dict:
     from app.agents.understanding.graph import build_understand_graph
 
-    _update_progress(state["tender_id"], "extract_pdf", 1)
+    _update_progress(state["tender_id"], "extract_pdf", 1, 8)
     logger.info("[pipeline/run_understand]")
     t0 = time.time()
 
@@ -179,11 +179,13 @@ def node_run_understand(state: PipelineState) -> dict:
 
     # Always extract tender info if not already done (from HSMT first pages)
     if not tender_info and primary_sub_state.get("markdown_path"):
+        _update_progress(state["tender_id"], "extract_info", 3)
         logger.info("[understand] Extracting tender info from HSMT first pages")
         tender_info = _extract_tender_info_from_markdown(primary_sub_state["markdown_path"])
 
     # Auto-fill tender fields in DB
     if tender_info:
+        logger.info(f"[understand] Auto-fill tender fields: {list(k for k,v in tender_info.items() if v)}")
         _update_tender_fields(state["tender_id"], tender_info)
 
     return {
@@ -344,7 +346,7 @@ def node_run_verify(state: PipelineState) -> dict:
             "node_timings": {**state.get("node_timings", {}), "run_verify_total": 0},
         }
 
-    _update_progress(state["tender_id"], "match_evidence", 3)
+    _update_progress(state["tender_id"], "match_evidence", 5, 8)
     logger.info("[pipeline/run_verify]")
     t0 = time.time()
 

@@ -350,8 +350,10 @@ function WinRing({ probability }: { probability: number }) {
 /* ------------------------------------------------------------------ */
 
 const ANALYSIS_STEPS = [
-  { key: "extract_pdf", label: "Đọc và phân tích PDF" },
+  { key: "load_data", label: "Tải file và phân loại PDF" },
+  { key: "extract_pdf", label: "Đọc nội dung PDF → Markdown" },
   { key: "extract_toc", label: "Trích xuất mục lục HSMT" },
+  { key: "extract_info", label: "Bóc tách thông tin chung gói thầu" },
   { key: "extract_requirements", label: "Bóc tách tiêu chí đánh giá" },
   { key: "index_capabilities", label: "Chỉ mục hồ sơ năng lực" },
   { key: "match_evidence", label: "Đối chiếu từng tiêu chí" },
@@ -360,10 +362,12 @@ const ANALYSIS_STEPS = [
 
 /* Map backend current_node → step index */
 const NODE_TO_STEP: Record<string, number> = {
-  load_data: 0, extract_pdf: 0, extract_toc: 1,
-  extract_requirements: 2, run_understand: 2,
-  index_capabilities: 3, match_evidence: 4,
-  calculate_win: 5, run_verify: 5, save_results: 6,
+  load_data: 0,
+  extract_pdf: 1, extract_toc: 2,
+  extract_info: 3,
+  extract_requirements: 4, run_understand: 4,
+  index_capabilities: 5, match_evidence: 6,
+  calculate_win: 7, run_verify: 7, save_results: 8,
 };
 
 function AnalyzingOverlay({ analysisData }: { analysisData?: AnalysisResponse | null }) {
