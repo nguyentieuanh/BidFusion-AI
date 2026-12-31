@@ -432,7 +432,7 @@ def _call_extract(prompt: str, text: str) -> dict | list:
             prompt=full_prompt,
             model="V Flash",
             temperature=0,
-            max_tokens=8000,
+            max_tokens=32000,
         )
         return result
     except Exception as e:
@@ -446,7 +446,7 @@ def _call_extract(prompt: str, text: str) -> dict | list:
                 prompt=prompt + compact,
                 model="V Flash",
                 temperature=0,
-                max_tokens=8000,
+                max_tokens=32000,
             )
         except Exception as e2:
             logger.error(f"[extract] Retry also failed: {e2}")
