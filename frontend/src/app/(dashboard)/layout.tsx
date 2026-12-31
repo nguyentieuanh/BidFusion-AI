@@ -24,7 +24,7 @@ const navGroups: NavGroup[] = [
       { label: "Hồ sơ năng lực", href: "/company", icon: <CircleCheckBig className="size-[18px]" /> },
       { label: "Tìm cơ hội", href: "/tenders", icon: <Search className="size-[18px]" /> },
       { label: "Chiến lược đề xuất", href: "/portfolio", icon: <BarChart3 className="size-[18px]" /> },
-      { label: "Quản lý gói thầu", href: "/documents", icon: <FolderOpen className="size-[18px]" /> },
+      { label: "Quản lý gói thầu", href: "/tenders/manage", icon: <FolderOpen className="size-[18px]" /> },
       { label: "Kết quả đấu thầu", href: "/results", icon: <Trophy className="size-[18px]" /> },
     ],
   },
