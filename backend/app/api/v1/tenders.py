@@ -98,10 +98,11 @@ async def delete_tender(
     if tender.status and tender.status.lower() not in ("draft", "no_bid"):
         raise ForbiddenException("Chỉ xóa được gói thầu nháp hoặc đã bỏ theo dõi")
 
-    # Delete related records first (foreign key constraints)
+    # Delete related records (order matters for foreign keys)
     tid = str(tender_id)
-    await session.execute(sa_text("DELETE FROM tender_activities WHERE tender_id = :id"), {"id": tid})
     await session.execute(sa_text("DELETE FROM capability_events WHERE source_tender_id = :id"), {"id": tid})
+    await session.execute(sa_text("DELETE FROM capability_events WHERE source_activity_id IN (SELECT id FROM tender_activities WHERE tender_id = :id)"), {"id": tid})
+    await session.execute(sa_text("DELETE FROM tender_activities WHERE tender_id = :id"), {"id": tid})
     await session.execute(sa_text("DELETE FROM tender_documents WHERE tender_id = :id"), {"id": tid})
     await dal.delete(tender_id)
     await session.commit()
