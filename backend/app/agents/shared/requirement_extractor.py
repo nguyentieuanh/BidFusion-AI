@@ -449,7 +449,7 @@ def _call_extract(prompt: str, text: str) -> dict | list:
         result = call_llm_json(
             step="extract_requirements",
             prompt=full_prompt,
-            model="V Flash",
+            model="V Pro",
             temperature=0,
             max_tokens=32000,
         )
@@ -463,7 +463,7 @@ def _call_extract(prompt: str, text: str) -> dict | list:
             return call_llm_json(
                 step="extract_requirements",
                 prompt=prompt + compact,
-                model="V Flash",
+                model="V Pro",
                 temperature=0,
                 max_tokens=32000,
             )
