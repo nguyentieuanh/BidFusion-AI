@@ -152,10 +152,16 @@ def _call_smartbot(
 
 # ─── Unified interface ───────────────────────────────────
 
-def _resolve_provider(provider: str | None) -> str:
-    """Resolve which provider to use."""
+def _resolve_provider(provider: str | None, step: str | None = None) -> str:
+    """Resolve which provider to use.
+
+    Priority: explicit provider param > per-step config > global default.
+    """
     if provider and provider in ("gemini", "smartbot"):
         return provider
+    if step:
+        from app.api.v1.monitoring import get_step_provider
+        return get_step_provider(step)
     return settings.LLM_PROVIDER or "gemini"
 
 
@@ -167,12 +173,14 @@ def call_llm(
     max_tokens: int = 4000,
     response_format: str = "text",
     provider: str | None = None,
+    step: str | None = None,
 ) -> str:
     """
     Call LLM with prompt. Returns text response.
 
     Args:
-        provider: "gemini" or "smartbot". Defaults to LLM_PROVIDER env var.
+        provider: "gemini" or "smartbot". Explicit override.
+        step: Pipeline step name (e.g. "match_evidence"). Uses per-step config.
     """
     # Build full prompt
     full_prompt = ""
@@ -182,7 +190,7 @@ def call_llm(
     if response_format == "json":
         full_prompt += "\n\nTrả về JSON thuần, không markdown code block."
 
-    resolved = _resolve_provider(provider)
+    resolved = _resolve_provider(provider, step)
 
     if resolved == "smartbot":
         text, tokens_in, tokens_out, duration = _call_smartbot(full_prompt, temperature, max_tokens)
@@ -205,6 +213,7 @@ def call_llm_json(
     temperature: float = 0,
     max_tokens: int = 4000,
     provider: str | None = None,
+    step: str | None = None,
 ) -> Any:
     """Call LLM and parse response as JSON."""
     text = call_llm(
@@ -215,6 +224,7 @@ def call_llm_json(
         max_tokens=max_tokens,
         response_format="json",
         provider=provider,
+        step=step,
     )
 
     # Clean markdown code blocks if present

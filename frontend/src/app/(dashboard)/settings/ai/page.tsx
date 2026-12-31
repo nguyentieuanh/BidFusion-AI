@@ -15,13 +15,19 @@ interface AITask {
   is_active: boolean | null;
 }
 
-interface LLMProviderInfo {
+interface StepConfig {
+  label: string;
   provider: string;
+  supports: string[];
+}
+
+interface LLMProviderInfo {
+  default_provider: string;
   gemini_configured: boolean;
   smartbot_configured: boolean;
   smartbot_context_limit: string;
   gemini_context_limit: string;
-  recommendation: Record<string, string>;
+  steps: Record<string, StepConfig>;
 }
 
 const MODEL_OPTIONS = ["V Flash", "V Swift", "V Pro"];
@@ -164,9 +170,15 @@ export default function AITasksPage() {
     queryFn: async () => (await apiClient.get("/monitoring/llm-provider")).data,
   });
 
-  const switchMutation = useMutation({
+  const switchStepMutation = useMutation({
+    mutationFn: async ({ step, provider }: { step: string; provider: string }) =>
+      (await apiClient.post("/monitoring/llm-provider", { step, provider })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
+  });
+
+  const switchDefaultMutation = useMutation({
     mutationFn: async (provider: string) =>
-      (await apiClient.post("/monitoring/llm-provider", { provider })).data,
+      (await apiClient.post("/monitoring/llm-provider/default", { provider })).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
   });
 
@@ -202,84 +214,64 @@ export default function AITasksPage() {
           <Loader2 className="size-5 animate-spin text-[var(--bf-ink3)]" />
         ) : prov ? (
           <div className="space-y-4">
-            {/* Provider selector */}
-            <div className="flex gap-3">
-              {/* Gemini */}
-              <button
-                onClick={() => switchMutation.mutate("gemini")}
-                disabled={switchMutation.isPending || !prov.gemini_configured}
-                className={`flex-1 rounded-[16px] p-4 border-2 transition-all cursor-pointer ${
-                  prov.provider === "gemini"
-                    ? "border-[var(--bf-g)] bg-[var(--bf-g2)]"
-                    : "border-[var(--bf-line)] bg-[var(--bf-soft)] hover:border-[var(--bf-n2)]"
-                } ${!prov.gemini_configured ? "opacity-40 cursor-not-allowed" : ""}`}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <Zap className={`size-5 ${prov.provider === "gemini" ? "text-[var(--bf-g)]" : "text-[var(--bf-ink3)]"}`} />
-                  <span className="font-bold text-[14px]">Google Gemini</span>
-                  {prov.provider === "gemini" && (
-                    <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-[var(--bf-g)] text-white ml-auto">ĐANG DÙNG</span>
-                  )}
-                </div>
-                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
-                  Context: {prov.gemini_context_limit}
-                </p>
-                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
-                  Phù hợp: Tất cả tác vụ, kể cả trích xuất HSMT dài
-                </p>
-                {!prov.gemini_configured && (
-                  <p className="text-[11px] text-[var(--bf-redt)] font-semibold mt-1 text-left">Chưa cấu hình API_KEY</p>
-                )}
-              </button>
-
-              {/* SmartBot */}
-              <button
-                onClick={() => switchMutation.mutate("smartbot")}
-                disabled={switchMutation.isPending || !prov.smartbot_configured}
-                className={`flex-1 rounded-[16px] p-4 border-2 transition-all cursor-pointer ${
-                  prov.provider === "smartbot"
-                    ? "border-[var(--bf-g)] bg-[var(--bf-g2)]"
-                    : "border-[var(--bf-line)] bg-[var(--bf-soft)] hover:border-[var(--bf-n2)]"
-                } ${!prov.smartbot_configured ? "opacity-40 cursor-not-allowed" : ""}`}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <Sparkles className={`size-5 ${prov.provider === "smartbot" ? "text-[var(--bf-g)]" : "text-[var(--bf-ink3)]"}`} />
-                  <span className="font-bold text-[14px]">VNPT SmartBot</span>
-                  {prov.provider === "smartbot" && (
-                    <span className="text-[10px] font-bold rounded-full px-2 py-0.5 bg-[var(--bf-g)] text-white ml-auto">ĐANG DÙNG</span>
-                  )}
-                </div>
-                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
-                  Context: {prov.smartbot_context_limit}
-                </p>
-                <p className="text-[12px] text-[var(--bf-ink3)] font-medium text-left">
-                  Phù hợp: Đánh giá tiêu chí, tính Win%, đánh giá lại
-                </p>
-                {!prov.smartbot_configured && (
-                  <p className="text-[11px] text-[var(--bf-redt)] font-semibold mt-1 text-left">Chưa cấu hình SMARTBOT_ACCESS_TOKEN</p>
-                )}
-              </button>
+            {/* Default provider */}
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-semibold text-[var(--bf-ink2)]">Mặc định:</span>
+              <div className="inline-flex gap-[3px] bg-[var(--bf-soft)] rounded-full p-1">
+                {["gemini", "smartbot"].map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => switchDefaultMutation.mutate(p)}
+                    disabled={switchDefaultMutation.isPending || (p === "gemini" && !prov.gemini_configured) || (p === "smartbot" && !prov.smartbot_configured)}
+                    className={`px-4 py-1.5 rounded-full text-[12.5px] font-bold transition-all cursor-pointer disabled:opacity-40 ${
+                      prov.default_provider === p ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
+                    }`}
+                  >
+                    {p === "gemini" ? "Gemini" : "SmartBot"}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[12px] text-[var(--bf-ink3)] font-medium">
+                Gemini: {prov.gemini_context_limit} · SmartBot: {prov.smartbot_context_limit}
+              </span>
             </div>
 
-            {switchMutation.isSuccess && (
-              <p className="text-[12.5px] font-semibold text-[var(--bf-g)]">
-                Đã chuyển thành công. Áp dụng cho tất cả phân tích tiếp theo.
-              </p>
-            )}
-
-            {/* Recommendation table */}
-            <div className="rounded-[12px] bg-[var(--bf-soft)] p-4">
-              <p className="text-[12px] font-bold text-[var(--bf-ink3)] mb-2">GỢI Ý THEO TỪNG BƯỚC</p>
-              <div className="space-y-1.5">
-                {Object.entries(prov.recommendation).map(([step, rec]) => (
-                  <div key={step} className="flex items-center gap-2 text-[12.5px]">
-                    <span className="font-mono font-bold text-[var(--bf-ink3)] w-[160px] shrink-0">{step}</span>
-                    <ArrowRightLeft className="size-3 text-[var(--bf-n2)] shrink-0" />
-                    <span className="font-medium text-[var(--bf-ink2)]">{rec}</span>
+            {/* Per-step config */}
+            <div className="rounded-[14px] bg-[var(--bf-soft)] p-4">
+              <p className="text-[12px] font-bold text-[var(--bf-ink3)] mb-3">CẤU HÌNH TỪNG BƯỚC</p>
+              <div className="space-y-2">
+                {Object.entries(prov.steps).map(([stepKey, stepInfo]) => (
+                  <div key={stepKey} className="flex items-center gap-3 py-1.5">
+                    <span className="text-[13px] font-semibold w-[200px] shrink-0">{stepInfo.label}</span>
+                    <div className="inline-flex gap-[2px] bg-[var(--bf-card)] rounded-full p-0.5">
+                      {stepInfo.supports.map((p) => (
+                        <button
+                          key={p}
+                          onClick={() => switchStepMutation.mutate({ step: stepKey, provider: p })}
+                          disabled={switchStepMutation.isPending}
+                          className={`px-3 py-1 rounded-full text-[11.5px] font-bold transition-all cursor-pointer ${
+                            stepInfo.provider === p
+                              ? "bg-[var(--bf-g)] text-white"
+                              : "text-[var(--bf-ink3)] hover:bg-[var(--bf-n1)]"
+                          }`}
+                        >
+                          {p === "gemini" ? "Gemini" : "SmartBot"}
+                        </button>
+                      ))}
+                    </div>
+                    {stepInfo.supports.length === 1 && (
+                      <span className="text-[11px] text-[var(--bf-amt)] font-semibold">chỉ hỗ trợ {stepInfo.supports[0]}</span>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
+
+            {(switchStepMutation.isSuccess || switchDefaultMutation.isSuccess) && (
+              <p className="text-[12.5px] font-semibold text-[var(--bf-g)]">
+                Đã lưu. Áp dụng cho phân tích tiếp theo.
+              </p>
+            )}
           </div>
         ) : null}
       </div>

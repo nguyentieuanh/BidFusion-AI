@@ -193,7 +193,7 @@ def _reevaluate_tender(
         )
 
         try:
-            result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500)
+            result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500, step="reevaluate")
             new_conclusion = result.get("conclusion", "")
 
             # Always update the matching result with fresh evaluation
@@ -254,7 +254,7 @@ def _reevaluate_tender(
                 if m.get("gap") and not conclusion_is_pass(m.get("conclusion", ""))
             ]
 
-            win_result = call_llm_json(
+            win_result = call_llm_json(step="calculate_win", 
                 prompt=(
                     f'Đánh giá khả năng trúng thầu dựa trên kết quả đối chiếu MỚI NHẤT. Trả JSON thuần:\n'
                     f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'

@@ -105,43 +105,88 @@ async def get_activity_summary(session: DBSession, admin: AdminUser) -> dict:
     }
 
 
+PIPELINE_STEPS = {
+    "extract_toc": {"label": "Trích xuất mục lục", "supports": ["gemini", "smartbot"]},
+    "extract_requirements": {"label": "Trích xuất tiêu chí", "supports": ["gemini"]},
+    "match_evidence": {"label": "Đối chiếu từng tiêu chí", "supports": ["gemini", "smartbot"]},
+    "calculate_win": {"label": "Tính xác suất trúng thầu", "supports": ["gemini", "smartbot"]},
+    "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"]},
+}
+
+# Runtime per-step provider config (not persisted across restarts)
+_step_providers: dict[str, str] = {}
+
+
+def get_step_provider(step: str) -> str:
+    """Get the provider for a specific pipeline step."""
+    return _step_providers.get(step, settings.LLM_PROVIDER or "gemini")
+
+
 @router.get("/llm-provider")
 async def get_llm_provider(admin: AdminUser) -> dict:
-    """Get current LLM provider config."""
+    """Get current LLM provider config per step."""
+    default = settings.LLM_PROVIDER or "gemini"
+    steps = {}
+    for step_key, step_info in PIPELINE_STEPS.items():
+        steps[step_key] = {
+            "label": step_info["label"],
+            "provider": _step_providers.get(step_key, default),
+            "supports": step_info["supports"],
+        }
+
     return {
-        "provider": settings.LLM_PROVIDER,
+        "default_provider": default,
         "gemini_configured": bool(settings.API_KEY),
         "smartbot_configured": bool(settings.SMARTBOT_ACCESS_TOKEN and settings.SMARTBOT_BOT_ID),
         "smartbot_context_limit": "~30K chars (~8K tokens)",
         "gemini_context_limit": "1M tokens",
-        "recommendation": {
-            "extract_toc": "gemini hoặc smartbot (prompt ngắn)",
-            "extract_requirements": "gemini only (cần full HSMT, >100K chars)",
-            "match_evidence": "gemini hoặc smartbot (prompt ngắn per requirement)",
-            "calculate_win": "gemini hoặc smartbot (prompt ngắn)",
-            "reevaluate": "gemini hoặc smartbot (prompt ngắn per requirement)",
-        },
+        "steps": steps,
     }
 
 
-class LLMProviderUpdate(BaseModel):
+class LLMStepUpdate(BaseModel):
+    step: str
     provider: str  # "gemini" or "smartbot"
 
 
 @router.post("/llm-provider")
-async def set_llm_provider(data: LLMProviderUpdate, admin: AdminUser) -> dict:
-    """Switch LLM provider at runtime (persists until restart)."""
+async def set_step_provider(data: LLMStepUpdate, admin: AdminUser) -> dict:
+    """Set provider for a specific pipeline step."""
     if data.provider not in ("gemini", "smartbot"):
         return {"error": "Provider must be 'gemini' or 'smartbot'"}
 
+    if data.step not in PIPELINE_STEPS:
+        return {"error": f"Step '{data.step}' không tồn tại"}
+
+    if data.provider not in PIPELINE_STEPS[data.step]["supports"]:
+        return {"error": f"Step '{data.step}' không hỗ trợ {data.provider}"}
+
     if data.provider == "smartbot" and not (settings.SMARTBOT_ACCESS_TOKEN and settings.SMARTBOT_BOT_ID):
-        return {"error": "SmartBot chưa cấu hình. Set SMARTBOT_ACCESS_TOKEN và SMARTBOT_BOT_ID trong .env"}
+        return {"error": "SmartBot chưa cấu hình"}
 
     if data.provider == "gemini" and not settings.API_KEY:
-        return {"error": "Gemini chưa cấu hình. Set API_KEY trong .env"}
+        return {"error": "Gemini chưa cấu hình"}
 
-    settings.LLM_PROVIDER = data.provider
+    _step_providers[data.step] = data.provider
     return {
-        "message": f"Đã chuyển sang {data.provider}",
+        "message": f"Đã chuyển {data.step} sang {data.provider}",
+        "step": data.step,
         "provider": data.provider,
     }
+
+
+class LLMDefaultUpdate(BaseModel):
+    provider: str
+
+
+@router.post("/llm-provider/default")
+async def set_default_provider(data: LLMDefaultUpdate, admin: AdminUser) -> dict:
+    """Set default provider for all steps (steps without explicit override use this)."""
+    if data.provider not in ("gemini", "smartbot"):
+        return {"error": "Provider must be 'gemini' or 'smartbot'"}
+    settings.LLM_PROVIDER = data.provider
+    # Clear per-step overrides that match the new default
+    for step in list(_step_providers.keys()):
+        if _step_providers[step] == data.provider:
+            del _step_providers[step]
+    return {"message": f"Mặc định: {data.provider}", "provider": data.provider}

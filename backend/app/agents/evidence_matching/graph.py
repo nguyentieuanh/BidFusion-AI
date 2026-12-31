@@ -77,7 +77,7 @@ def node_match_evidence(state: VerifyState) -> dict:
         )
 
         try:
-            result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500)
+            result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500, step="match_evidence")
             result.update({
                 "source_page": req.get("source_page"),
                 "source_bbox": req.get("source_bbox"),
@@ -127,7 +127,7 @@ def node_calculate_win(state: VerifyState) -> dict:
             req_lines.append(f"- {rid}: {conclusion} — {rtext}")
         req_summary = "\n".join(req_lines)
 
-        win_result = call_llm_json(
+        win_result = call_llm_json(step="calculate_win", 
             prompt=(
                 f'Đánh giá khả năng trúng thầu. Trả JSON thuần:\n'
                 f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'

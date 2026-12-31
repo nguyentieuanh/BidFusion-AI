@@ -78,7 +78,7 @@ def extract_toc(markdown_path: str, output_dir: str | None = None) -> dict:
 
     # Call LLM
     prompt = TOC_EXTRACTION_PROMPT + first_10_pages
-    toc_data = call_llm_json(
+    toc_data = call_llm_json(step="extract_toc", 
         prompt=prompt,
         model="V Flash",  # Rẻ, nhanh, context đủ
         temperature=0,
