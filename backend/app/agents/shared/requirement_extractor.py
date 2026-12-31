@@ -37,15 +37,20 @@ Bao gồm: tính hợp lệ, năng lực kinh nghiệm, năng lực tài chính,
 - VD tốt: "Nhà thầu phải có ít nhất 02 hợp đồng tương tự về cung cấp thiết bị CNTT có giá trị mỗi hợp đồng từ 10 tỷ VND trở lên, đã hoàn thành trong vòng 05 năm gần nhất (tính từ ngày 01/01/2020 đến thời điểm đóng thầu)"
 - VD xấu: "Có hợp đồng tương tự"
 
-## QUY TẮC BẢNG CHẤM ĐIỂM KỸ THUẬT
-- Nếu HSMT có BẢNG CHẤM ĐIỂM (dạng bảng có cột: STT, Nội dung, Điểm tối đa, Thang điểm):
-  * MỖI DÒNG trong bảng = 1 tiêu chí RIÊNG BIỆT (không gộp)
-  * VD: 3.1.1 "Am hiểu chung về phạm vi, qui mô" (2 điểm) = 1 TC
-  * VD: 3.1.2 "Đề xuất kỹ thuật có các nội dung mô tả" (2 điểm) = 1 TC khác
-  * raw_text phải bao gồm CẢ thang điểm/mô tả cách chấm
-  * VD raw_text: "3.1.1 Am hiểu chung về phạm vi, qui mô của gói thầu nêu trong điều khoản tham chiếu. Mô tả đầy đủ (100%) tương đương 2. Không rõ ràng, chưa am hiểu kỹ dự án (50%) tương đương 1. Không thể hiện (0%) tương đương 0."
-  * max_score lấy từ cột "Điểm tối đa"
-- KHÔNG gộp nhóm 3.1 thành 1 tiêu chí — phải tách từng 3.1.1, 3.1.2, 3.1.3
+## QUY TẮC TỔ CHỨC TIÊU CHÍ TỪ BẢNG CHẤM ĐIỂM
+Khi HSMT có BẢNG CHẤM ĐIỂM (STT, Nội dung, Điểm tối đa, Thang điểm):
+- NHÓM các dòng con liên quan thành 1 tiêu chí CÓ Ý NGHĨA
+- Mỗi tiêu chí phải là 1 đoạn văn tổng hợp đầy đủ, bao gồm cả tiêu chí con và thang điểm
+- KHÔNG liệt kê từng dòng con lẻ tẻ vô nghĩa (VD: chỉ "Bằng cấp" hoặc chỉ "Trình độ tiếng Anh")
+
+VD tốt — nhóm nhân sự chủ chốt thành 1 tiêu chí:
+raw_text: "Nhân sự chủ chốt: Điểm tối đa 50 điểm, mức điểm yêu cầu tối thiểu 35 điểm. Bao gồm: 4.1 Chủ nhiệm lập dự án (1 người - 15 điểm, yêu cầu bắt buộc trình độ tối thiểu kỹ sư kinh tế năng lượng, chấm điểm: bằng cấp tối đa 3 điểm, kinh nghiệm tư vấn tính toán giá điện tối đa 4 điểm, kinh nghiệm làm việc với chủ đầu tư nước ngoài tối đa 3 điểm, kinh nghiệm đảm nhận vị trí tương tự tối đa 3 điểm, trình độ tiếng Anh tối đa 2 điểm); 4.2 Tư vấn chính (3 người - 15 điểm); 4.3 Chuyên gia tư vấn quốc tế chính (1 người - 10 điểm); 4.4 Chuyên gia tư vấn quốc tế khác (2 người - 5 điểm); 4.5 Chuyên gia tư vấn khác (6 người - 5 điểm)."
+
+VD tốt — nhóm giải pháp thành 1 tiêu chí:
+raw_text: "Giải pháp và phương pháp luận: Điểm tối đa 30 điểm, mức điểm yêu cầu tối thiểu 20 điểm. Bao gồm: 3.1 Giải pháp (5 điểm): 3.1.1 Am hiểu chung về phạm vi, qui mô gói thầu (2 điểm - Mô tả đầy đủ 100% = 2 điểm, không rõ ràng 50% = 1 điểm, không thể hiện 0% = 0 điểm); 3.1.2 Đề xuất kỹ thuật mô tả thông số đầu vào (2 điểm); 3.1.3 Khảo sát, điều tra thu thập số liệu (1 điểm). 3.2 Phương pháp luận (25 điểm): ..."
+
+VD xấu — tách quá nhỏ: "Bằng cấp" (3 điểm) → vô nghĩa khi đứng 1 mình
+VD xấu — gộp quá chung: "Giải pháp và phương pháp luận" → thiếu chi tiết thang điểm
 
 ## PHÂN LOẠI
 - group: "Tư cách" | "Năng lực" | "Tài chính" | "Kỹ thuật"
