@@ -141,6 +141,17 @@ def node_run_understand(state: PipelineState) -> dict:
 def node_run_verify(state: PipelineState) -> dict:
     from app.agents.evidence_matching.graph import build_verify_graph
 
+    # Skip verify if no requirements extracted
+    if not state.get("requirements"):
+        logger.warning("[pipeline/run_verify] SKIPPED — 0 requirements extracted")
+        return {
+            "matching_results": [],
+            "matching_summary": {"total": 0, "passed": 0, "failed": 0, "insufficient": 0, "gaps": 0},
+            "win_probability": {"win_probability": None, "reasoning": "Không trích xuất được tiêu chí đánh giá từ HSMT"},
+            "current_node": "run_verify",
+            "node_timings": {**state.get("node_timings", {}), "run_verify_total": 0},
+        }
+
     _update_progress(state["tender_id"], "match_evidence", 3)
     logger.info("[pipeline/run_verify]")
     t0 = time.time()
