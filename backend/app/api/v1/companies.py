@@ -1,8 +1,11 @@
+import logging
+import threading
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.core.exceptions import NotFoundException
+from app.dal.capability_event_dal import CapabilityEventDAL
 from app.dal.capability_dal import (
     CertificationDAL,
     ContractDAL,
@@ -14,6 +17,7 @@ from app.dal.capability_dal import (
 from app.dal.company_dal import CompanyDAL
 from app.dependencies import CurrentUser, DBSession
 from app.schemas.company import (
+    CapabilityEventResponse,
     CertificationResponse,
     CompanyCapabilityResponse,
     CompanyCreate,
@@ -81,3 +85,69 @@ async def get_company_capabilities(
         partners=[PartnerResponse.model_validate(p) for p in partners],
         equipment=[EquipmentResponse.model_validate(e) for e in equipment],
     )
+
+
+@router.get("/{company_id}/capability-events", response_model=list[CapabilityEventResponse])
+async def list_capability_events(
+    company_id: uuid.UUID,
+    session: DBSession,
+    current_user: CurrentUser,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+) -> list[CapabilityEventResponse]:
+    """Lịch sử thay đổi HSNL của công ty."""
+    dal = CapabilityEventDAL(session)
+    events = await dal.get_by_company(
+        company_id, offset=(page - 1) * page_size, limit=page_size,
+    )
+    return [CapabilityEventResponse.model_validate(e) for e in events]
+
+
+@router.get("/{company_id}/capability-events/count")
+async def count_capability_events(
+    company_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
+) -> dict:
+    dal = CapabilityEventDAL(session)
+    count = await dal.count_by_company(company_id)
+    return {"company_id": str(company_id), "total_events": count}
+
+
+@router.post("/{company_id}/reevaluate-all")
+async def reevaluate_all_tenders(
+    company_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
+) -> dict:
+    """Quét lại tất cả gói thầu ANALYZED của công ty với bằng chứng hiện tại."""
+    logger = logging.getLogger(__name__)
+
+    company_dal = CompanyDAL(session)
+    company = await company_dal.get_by_id(company_id)
+    if not company:
+        raise NotFoundException("Công ty không tồn tại")
+
+    # Create a capability event for this manual scan
+    event_dal = CapabilityEventDAL(session)
+    event = await event_dal.create(
+        company_id=company_id,
+        event_type="manual_reevaluation",
+        category="all",
+        description="Quét lại toàn bộ gói thầu đã phân tích",
+        source="manual_trigger",
+    )
+    await session.commit()
+
+    def _run():
+        try:
+            from app.agents.shared.reevaluate import run_cascade_reevaluation
+            run_cascade_reevaluation(str(company_id), str(event.id))
+        except Exception as e:
+            logger.error(f"[reevaluate_all] Failed: {e}", exc_info=True)
+
+    thread = threading.Thread(target=_run, daemon=True)
+    thread.start()
+
+    return {
+        "message": "Đang quét lại tất cả gói thầu",
+        "company_id": str(company_id),
+        "event_id": str(event.id),
+        "status": "reevaluating",
+    }

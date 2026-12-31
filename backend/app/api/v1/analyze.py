@@ -1,6 +1,7 @@
 """
 API: Trigger + poll AI analysis pipeline.
 POST /tenders/{id}/analyze — trigger background pipeline
+POST /tenders/{id}/reevaluate — re-evaluate matching with current evidence
 GET  /tenders/{id}/analysis — get results + cost
 """
 import json
@@ -237,17 +238,35 @@ def _load_capabilities(engine, company_id: str) -> dict:
 async def analyze_tender(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
 ) -> dict:
+    from app.core.rate_limiter import check_analysis_rate
+    from app.core.exceptions import BadRequestException
+
+    # Rate limiting: max 5 analyses per hour per user
+    allowed = await check_analysis_rate(str(current_user.id))
+    if not allowed:
+        raise BadRequestException("Quá nhiều yêu cầu phân tích. Vui lòng chờ và thử lại sau.")
+
     dal = TenderDAL(session)
     tender = await dal.get_with_documents(tender_id)
     if not tender:
         raise NotFoundException("Gói thầu không tồn tại")
+
+    # Multi-tenant: user chỉ phân tích gói thầu của company mình
+    if current_user.company_id and tender.company_id != current_user.company_id:
+        raise BadRequestException("Bạn không có quyền phân tích gói thầu này")
+
     if not [d for d in tender.documents if d.content_type == "application/pdf"]:
         raise NotFoundException("Chưa có file PDF")
+
+    # Check not already analyzing
+    if tender.status and tender.status.lower() == "analyzing":
+        return {"message": "Gói thầu đang được phân tích", "tender_id": str(tender_id), "status": "analyzing"}
 
     await dal.update(tender_id, status="ANALYZING")
     await session.commit()
 
-    thread = threading.Thread(target=_run_pipeline, args=(str(tender_id),), daemon=True)
+    from app.agents.pipeline.graph import run_analysis
+    thread = threading.Thread(target=run_analysis, args=(str(tender_id),), daemon=True)
     thread.start()
 
     return {"message": "Đang phân tích gói thầu", "tender_id": str(tender_id), "status": "analyzing"}
@@ -268,4 +287,40 @@ async def get_analysis(
         "win_probability": tender.win_probability,
         "win_probability_basis": tender.win_probability_basis,
         "analysis": tender.ai_analysis_result,
+    }
+
+
+@router.post("/{tender_id}/reevaluate")
+async def reevaluate_tender(
+    tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
+) -> dict:
+    """Re-evaluate all FAILED/INSUFFICIENT requirements with current evidence, then recalculate win probability."""
+    from app.core.exceptions import BadRequestException
+
+    dal = TenderDAL(session)
+    tender = await dal.get_by_id(tender_id)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+
+    if not tender.ai_analysis_result:
+        raise BadRequestException("Gói thầu chưa được phân tích")
+
+    if current_user.company_id and tender.company_id != current_user.company_id:
+        raise BadRequestException("Bạn không có quyền đánh giá lại gói thầu này")
+
+    company_id = str(tender.company_id) if tender.company_id else None
+    if not company_id:
+        raise BadRequestException("Gói thầu chưa gắn công ty")
+
+    def _run():
+        from app.agents.shared.reevaluate import reevaluate_current_tender
+        reevaluate_current_tender(str(tender_id), company_id, requirement_id=None)
+
+    thread = threading.Thread(target=_run, daemon=True)
+    thread.start()
+
+    return {
+        "message": "Đang đánh giá lại gói thầu",
+        "tender_id": str(tender_id),
+        "status": "reevaluating",
     }

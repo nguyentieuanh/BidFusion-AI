@@ -117,6 +117,22 @@ class EquipmentResponse(BaseModel):
     description: str | None
 
 
+class CapabilityEventResponse(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: uuid.UUID
+    company_id: uuid.UUID
+    event_type: str
+    category: str | None
+    description: str
+    source: str
+    source_tender_id: uuid.UUID | None
+    source_activity_id: uuid.UUID | None
+    evidence_summary: dict | None
+    reevaluation_result: dict | None
+    created_at: datetime
+
+
 class CompanyCapabilityResponse(BaseModel):
     company: CompanyResponse
     contracts: list[ContractResponse]

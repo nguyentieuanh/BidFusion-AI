@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import apiClient from "@/lib/api-client";
 import { Loader2, Sparkles, Upload, AlertTriangle, ChevronRight } from "lucide-react";
@@ -26,6 +26,47 @@ function fmt(val: number | null): string {
 function daysUntil(iso: string | null): number | null {
   if (!iso) return null;
   return Math.ceil((new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+}
+
+interface TenderProgress {
+  total: number;
+  done: number;
+  completion_rate: number;
+}
+
+function ProgressCell({ tenderId, status }: { tenderId: string; status: string }) {
+  const analyzedStatuses = ["analyzed", "matched", "bid", "preparing"];
+  const isAnalyzed = analyzedStatuses.includes(status?.toLowerCase());
+
+  const progressQuery = useQuery<TenderProgress>({
+    queryKey: ["tender-progress", tenderId],
+    queryFn: async () => (await apiClient.get(`/tenders/${tenderId}/activities/progress`)).data,
+    enabled: isAnalyzed,
+  });
+
+  if (!isAnalyzed) {
+    return (
+      <span className="text-[12.5px] font-medium text-[var(--bf-ink3)]">Chưa phân tích</span>
+    );
+  }
+
+  if (progressQuery.isLoading) {
+    return <Loader2 className="size-3.5 animate-spin text-[var(--bf-ink3)]" />;
+  }
+
+  const rate = progressQuery.data?.completion_rate ?? 0;
+
+  return (
+    <div className="flex items-center gap-2 min-w-[100px]">
+      <div className="flex-1 h-[6px] rounded-full bg-[var(--bf-line)] overflow-hidden">
+        <div
+          className="h-full rounded-full bg-[var(--bf-g)] transition-all duration-300"
+          style={{ width: `${Math.min(rate, 100)}%` }}
+        />
+      </div>
+      <span className="text-[12px] font-bold text-[var(--bf-gd)] whitespace-nowrap">{Math.round(rate)}%</span>
+    </div>
+  );
 }
 
 function statusTag(status: string) {
@@ -192,6 +233,7 @@ export default function DashboardPage() {
                   <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Giá trị</th>
                   <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Hạn nộp</th>
                   <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Trạng thái</th>
+                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tiến độ</th>
                 </tr>
               </thead>
               <tbody>
@@ -211,8 +253,11 @@ export default function DashboardPage() {
                       <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
                         {days != null ? `${days} ngày` : "—"}
                       </td>
-                      <td className="px-3 py-[13px] border-t border-[var(--bf-line)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                      <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
                         {statusTag(t.status)}
+                      </td>
+                      <td className="px-3 py-[13px] border-t border-[var(--bf-line)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                        <ProgressCell tenderId={t.id} status={t.status} />
                       </td>
                     </tr>
                   );

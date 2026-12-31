@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import apiClient from "@/lib/api-client";
 import {
@@ -13,6 +13,11 @@ import {
   Handshake,
   Wrench,
   Loader2,
+  History,
+  ArrowUpCircle,
+  FileUp,
+  Plus,
+  RefreshCw,
 } from "lucide-react";
 
 interface CompanyCapability {
@@ -81,6 +86,39 @@ interface CompanyCapability {
   }>;
 }
 
+interface CapabilityEvent {
+  id: string;
+  company_id: string;
+  event_type: string;
+  category: string | null;
+  description: string;
+  source: string;
+  source_tender_id: string | null;
+  source_activity_id: string | null;
+  evidence_summary: {
+    file_name?: string | null;
+    evidence_text?: string | null;
+    completion_type?: string | null;
+  } | null;
+  reevaluation_result: {
+    tenders_checked?: number;
+    requirements_reevaluated?: number;
+    upgraded?: number;
+    details?: Array<{
+      tender_id: string;
+      title: string;
+      upgraded: number;
+      changes: Array<{
+        requirement_id: string;
+        raw_text: string;
+        old_conclusion: string;
+        new_conclusion: string;
+      }>;
+    }>;
+  } | null;
+  created_at: string;
+}
+
 function fmt(val: number | null): string {
   if (!val) return "\u2014";
   if (val >= 1e12) return `${(val / 1e12).toFixed(1)} nghìn tỷ`;
@@ -109,6 +147,7 @@ const tabs = [
   { key: "certifications", label: "Chứng chỉ", icon: <Award className="size-3.5" /> },
   { key: "partners", label: "Đối tác", icon: <Handshake className="size-3.5" /> },
   { key: "equipment", label: "Thiết bị", icon: <Wrench className="size-3.5" /> },
+  { key: "changelog", label: "Lịch sử HSNL", icon: <History className="size-3.5" /> },
 ];
 
 export default function CompanyPage() {
@@ -125,6 +164,12 @@ export default function CompanyPage() {
   const capQuery = useQuery<CompanyCapability>({
     queryKey: ["company-capabilities", companyId],
     queryFn: async () => (await apiClient.get(`/companies/${companyId}/capabilities`)).data,
+    enabled: !!companyId,
+  });
+
+  const eventsQuery = useQuery<CapabilityEvent[]>({
+    queryKey: ["capability-events", companyId],
+    queryFn: async () => (await apiClient.get(`/companies/${companyId}/capability-events`)).data,
     enabled: !!companyId,
   });
 
@@ -208,6 +253,7 @@ export default function CompanyPage() {
             certifications: certifications.length,
             partners: partners.length,
             equipment: equipment.length,
+            changelog: eventsQuery.data?.length || 0,
           }[tab.key] || 0;
           return (
             <button
@@ -430,6 +476,197 @@ export default function CompanyPage() {
             </table>
           </div>
         )}
+
+        {activeTab === "changelog" && (
+          <ChangelogTab events={eventsQuery.data || []} isLoading={eventsQuery.isLoading} companyId={companyId!} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Changelog Tab ── */
+
+const EVENT_ICON: Record<string, typeof FileUp> = {
+  document_uploaded: FileUp,
+  evidence_added: Plus,
+  contract_added: FileText,
+  cert_added: Award,
+  personnel_updated: Users,
+};
+
+const EVENT_LABEL: Record<string, string> = {
+  document_uploaded: "Tải lên tài liệu",
+  evidence_added: "Bổ sung bằng chứng",
+  contract_added: "Thêm hợp đồng",
+  cert_added: "Thêm chứng chỉ",
+  personnel_updated: "Cập nhật nhân sự",
+};
+
+function ChangelogTab({ events, isLoading, companyId }: { events: CapabilityEvent[]; isLoading: boolean; companyId: string }) {
+  const queryClient = useQueryClient();
+  const reevaluateAllMutation = useMutation({
+    mutationFn: async () => (await apiClient.post(`/companies/${companyId}/reevaluate-all`)).data,
+    onSuccess: () => {
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["capability-events", companyId] });
+      }, 10000);
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-5 animate-spin text-[var(--bf-ink3)]" />
+      </div>
+    );
+  }
+
+  if (events.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <History className="size-8 mx-auto mb-3 text-[var(--bf-ink3)] opacity-40" />
+        <p className="text-[14px] font-semibold text-[var(--bf-ink2)]">Chưa có thay đổi nào</p>
+        <p className="text-[13px] text-[var(--bf-ink3)] mt-1">
+          Khi bạn hoàn thành activity và bổ sung tài liệu, lịch sử sẽ hiển thị tại đây.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Reevaluate all button */}
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-[13px] font-semibold text-[var(--bf-ink3)]">{events.length} cập nhật</p>
+        <button
+          onClick={() => reevaluateAllMutation.mutate()}
+          disabled={reevaluateAllMutation.isPending}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-vibg)] text-[var(--bf-vit)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
+        >
+          {reevaluateAllMutation.isPending ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="size-3.5" />
+          )}
+          {reevaluateAllMutation.isPending ? "Đang quét..." : "Quét lại tất cả gói thầu"}
+        </button>
+      </div>
+      {reevaluateAllMutation.isSuccess && (
+        <div className="bg-[var(--bf-g2)] rounded-[14px] p-3 mb-4 flex items-center gap-2">
+          <RefreshCw className="size-4 text-[var(--bf-g)]" />
+          <p className="text-[13px] font-semibold text-[var(--bf-gd)]">
+            Đang quét lại tất cả gói thầu đã phân tích. Kết quả cập nhật sau vài giây.
+          </p>
+        </div>
+      )}
+
+      <div className="relative">
+        {/* Timeline line */}
+        <div className="absolute left-[19px] top-6 bottom-6 w-px bg-[var(--bf-line)]" />
+
+      <div className="flex flex-col gap-1">
+        {events.map((evt) => {
+          const Icon = EVENT_ICON[evt.event_type] || Plus;
+          const label = EVENT_LABEL[evt.event_type] || evt.event_type;
+          const reeval = evt.reevaluation_result;
+          const hasUpgrade = reeval && (reeval.upgraded || 0) > 0;
+          const date = new Date(evt.created_at);
+          const timeStr = date.toLocaleString("vi-VN", {
+            day: "2-digit", month: "2-digit", year: "numeric",
+            hour: "2-digit", minute: "2-digit",
+          });
+
+          return (
+            <div key={evt.id} className="relative pl-12 py-3">
+              {/* Timeline dot */}
+              <div className={`absolute left-2.5 top-4 w-[22px] h-[22px] rounded-full grid place-items-center ${
+                hasUpgrade
+                  ? "bg-[var(--bf-g2)] text-[var(--bf-g)]"
+                  : "bg-[var(--bf-soft)] text-[var(--bf-ink3)]"
+              }`}>
+                <Icon className="size-3" />
+              </div>
+
+              <div className="bg-[var(--bf-soft)] rounded-[16px] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-vibg)] text-[var(--bf-vit)]">
+                        {label}
+                      </span>
+                      {evt.category && (
+                        <span className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-n1)] text-[var(--bf-n1t)]">
+                          {evt.category}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[14px] font-semibold mt-2">{evt.description}</p>
+
+                    {/* Evidence details */}
+                    {evt.evidence_summary?.file_name && (
+                      <p className="text-[12.5px] text-[var(--bf-ink3)] mt-1 font-medium">
+                        File: {evt.evidence_summary.file_name}
+                      </p>
+                    )}
+                    {evt.evidence_summary?.evidence_text && (
+                      <p className="text-[12.5px] text-[var(--bf-ink2)] mt-1 font-medium line-clamp-2">
+                        {evt.evidence_summary.evidence_text}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-[12px] text-[var(--bf-ink3)] font-medium whitespace-nowrap flex-shrink-0">
+                    {timeStr}
+                  </span>
+                </div>
+
+                {/* Re-evaluation results */}
+                {reeval && reeval.tenders_checked !== undefined && (
+                  <div className="mt-3 pt-3 border-t border-[var(--bf-line)]">
+                    <div className="flex items-center gap-2 mb-2">
+                      <RefreshCw className="size-3.5 text-[var(--bf-ink3)]" />
+                      <span className="text-[12.5px] font-semibold text-[var(--bf-ink2)]">
+                        Đánh giá lại: {reeval.tenders_checked} gói thầu
+                      </span>
+                      {hasUpgrade && (
+                        <span className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-g2)] text-[var(--bf-gd)] flex items-center gap-1">
+                          <ArrowUpCircle className="size-3" />
+                          {reeval.upgraded} tiêu chí nâng hạng
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Upgrade details */}
+                    {reeval.details && reeval.details.length > 0 && (
+                      <div className="flex flex-col gap-2 mt-2">
+                        {reeval.details.map((d, i) => (
+                          <div key={i} className="bg-[var(--bf-card)] rounded-[12px] p-3">
+                            <p className="text-[13px] font-bold">{d.title}</p>
+                            {d.changes.map((ch, j) => (
+                              <div key={j} className="flex items-center gap-2 mt-1.5">
+                                <span className="text-[12px] font-bold rounded-full px-2 py-0.5 bg-red-100 text-red-700 line-through">
+                                  {ch.old_conclusion}
+                                </span>
+                                <span className="text-[var(--bf-ink3)]">&rarr;</span>
+                                <span className="text-[12px] font-bold rounded-full px-2 py-0.5 bg-[var(--bf-g2)] text-[var(--bf-gd)]">
+                                  {ch.new_conclusion}
+                                </span>
+                                <span className="text-[12.5px] text-[var(--bf-ink2)] font-medium truncate flex-1">
+                                  {ch.raw_text}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
       </div>
     </div>
   );

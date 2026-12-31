@@ -163,11 +163,14 @@ async def get_tender_pdf(
     if pdf_docs:
         doc = pdf_docs[0]
         file_data = minio_client.download_file(doc.file_path)
+        # Sanitize filename for HTTP header (Latin-1 safe)
+        from urllib.parse import quote
+        safe_name = quote(doc.file_name, safe="")
         return Response(
             content=file_data,
             media_type="application/pdf",
             headers={
-                "Content-Disposition": f'inline; filename="{doc.file_name}"',
+                "Content-Disposition": f"inline; filename*=UTF-8''{safe_name}",
                 "Access-Control-Allow-Origin": "*",
             },
         )
