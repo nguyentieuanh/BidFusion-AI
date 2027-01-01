@@ -263,6 +263,13 @@ async def analyze_tender(
         return {"message": "Gói thầu đang được phân tích", "tender_id": str(tender_id), "status": "analyzing"}
 
     # Reset old AI-generated activities when re-analyzing
+    # Must delete capability_events referencing activities first (FK constraint)
+    from sqlalchemy import text as sa_text
+    tid = str(tender_id)
+    await session.execute(sa_text(
+        "DELETE FROM capability_events WHERE source_activity_id IN "
+        "(SELECT id FROM tender_activities WHERE tender_id = :id AND ai_generated = true)"
+    ), {"id": tid})
     from app.dal.activity_dal import ActivityDAL
     activity_dal = ActivityDAL(session)
     deleted_count = await activity_dal.delete_ai_generated(tender_id)
