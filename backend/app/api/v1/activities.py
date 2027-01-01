@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-from app.core.exceptions import NotFoundException
+from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.normalize import conclusion_is_pass
 from app.dal.activity_dal import ActivityDAL
 from app.dal.capability_event_dal import CapabilityEventDAL
@@ -156,7 +156,7 @@ async def update_activity(
     dal = ActivityDAL(session)
     updates = data.model_dump(exclude_none=True)
 
-    # Normalize status to uppercase for consistency
+    # Normalize status to uppercase (matches SQLAlchemy Enum member names)
     if "status" in updates:
         updates["status"] = updates["status"].upper()
 
@@ -308,6 +308,7 @@ def _infer_evidence(mr: dict) -> str:
 class CompleteRequest(BaseModel):
     completion_type: str  # "file_upload" | "note_only" | "simple_check"
     completion_note: str | None = None
+    skip_embedding: bool = False  # True when user overrides AI mismatch warning
 
 
 class SuggestResponse(BaseModel):
@@ -341,6 +342,12 @@ async def upload_activity_file(
     # Read file
     if file is None:
         raise NotFoundException("Chưa chọn file")
+
+    # Only accept PDF
+    from pathlib import Path as _Path
+    ext = _Path(file.filename or "").suffix.lower()
+    if ext != ".pdf":
+        raise BadRequestException(f"Chỉ hỗ trợ định dạng PDF. File \"{file.filename}\" không được hỗ trợ.")
 
     file_data = await file.read()
     if not file_data:
@@ -416,7 +423,9 @@ async def complete_activity(
     evidence_text = data.completion_note or activity.ai_suggested_description or activity.title
 
     # Embed evidence description → update Qdrant
-    if evidence_text and activity.company_id:
+    # Skip if user overrode AI mismatch warning (file not relevant)
+    should_embed = not data.skip_embedding
+    if should_embed and evidence_text and activity.company_id:
         try:
             _embed_evidence(str(activity.company_id), evidence_text, activity)
         except Exception as e:
@@ -449,7 +458,8 @@ async def complete_activity(
     # Trigger re-evaluation in background:
     # 1. Re-evaluate the specific requirement in THIS tender
     # 2. Cascade to other ANALYZED tenders
-    if activity.company_id:
+    # Skip if user overrode AI mismatch warning (file not relevant → don't pollute pipeline)
+    if activity.company_id and should_embed:
         company_id_str = str(activity.company_id)
         tender_id_str = str(tender_id)
         requirement_id = activity.requirement_id  # e.g. "TC-003"
@@ -460,6 +470,8 @@ async def complete_activity(
         )
         thread.start()
         logger.info(f"[complete] Re-evaluation triggered: tender={tender_id_str[:8]} req={requirement_id}")
+    elif data.skip_embedding:
+        logger.info(f"[complete] Skipped embedding + reevaluation (user override, file not relevant)")
 
     return ActivityResponse.model_validate(updated)
 

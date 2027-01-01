@@ -41,6 +41,7 @@ def _call_gemini(
     model: str | None = None,
     temperature: float = 0,
     max_tokens: int = 4000,
+    response_format: str = "text",
 ) -> tuple[str, int, int, float]:
     """Call Gemini API. Returns (text, tokens_in, tokens_out, duration)."""
     from google import genai
@@ -56,13 +57,20 @@ def _call_gemini(
     logger.info(f"[gemini] model={model_name}, prompt_len={len(prompt)}, temp={temperature}")
     t0 = time.time()
 
+    from google.genai.types import ThinkingConfig
+
+    config = GenerateContentConfig(
+        temperature=temperature,
+        max_output_tokens=max_tokens,
+        thinking_config=ThinkingConfig(thinking_budget=0),
+    )
+    if response_format == "json":
+        config.response_mime_type = "application/json"
+
     response = client.models.generate_content(
         model=model_name,
         contents=prompt,
-        config=GenerateContentConfig(
-            temperature=temperature,
-            max_output_tokens=max_tokens,
-        ),
+        config=config,
     )
     duration = time.time() - t0
 
@@ -72,6 +80,8 @@ def _call_gemini(
     tokens_out = usage.candidates_token_count
 
     logger.info(f"[gemini] tokens_in={tokens_in}, tokens_out={tokens_out}, {duration:.1f}s")
+    if tokens_out < 50:
+        logger.warning(f"[gemini] Short response ({tokens_out} tokens): {text!r}")
     return text, tokens_in, tokens_out, duration
 
 
@@ -206,7 +216,7 @@ def call_llm(
         text, tokens_in, tokens_out, duration = _call_smartbot(full_prompt, temperature, effective_max_tokens)
         model_label = "smartbot"
     else:
-        text, tokens_in, tokens_out, duration = _call_gemini(full_prompt, effective_model, temperature, effective_max_tokens)
+        text, tokens_in, tokens_out, duration = _call_gemini(full_prompt, effective_model, temperature, effective_max_tokens, response_format)
         model_label = get_model_name(effective_model)
 
     # Track cost
@@ -237,8 +247,10 @@ def call_llm_json(
         step=step,
     )
 
-    # Clean markdown code blocks if present
+    # Debug: log raw response when suspiciously short
     text = text.strip()
+    if len(text) < 50:
+        logger.warning(f"[llm_client] Short LLM response ({len(text)} chars): {text!r}")
     if text.startswith("```"):
         lines = text.split("\n")
         if lines[0].strip().startswith("```"):

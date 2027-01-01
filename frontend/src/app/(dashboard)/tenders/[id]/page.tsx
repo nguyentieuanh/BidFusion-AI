@@ -1078,12 +1078,14 @@ function ActivitiesTab({
     activityId: string,
     completionType: string,
     completionNote?: string,
+    skipEmbedding?: boolean,
   ) => {
     setCompleteLoading((prev) => ({ ...prev, [activityId]: true }));
     setCompleteError((prev) => ({ ...prev, [activityId]: null }));
     try {
       const payload: Record<string, unknown> = { completion_type: completionType };
       if (completionNote) payload.completion_note = completionNote;
+      if (skipEmbedding) payload.skip_embedding = true;
       await apiClient.post(`/tenders/${tenderId}/activities/${activityId}/complete`, payload);
       invalidateActivities();
       setActiveMode((prev) => ({ ...prev, [activityId]: null }));
@@ -1449,12 +1451,16 @@ function ActivitiesTab({
                                     <p className="text-[12px] font-semibold text-[var(--bf-ink2)]">
                                       {"Kéo thả file hoặc bấm để chọn"}
                                     </p>
+                                    <p className="text-[11px] text-[var(--bf-ink3)] mt-0.5">
+                                      {"Chỉ hỗ trợ định dạng PDF"}
+                                    </p>
                                     {uploadFile[aId] && (
                                       <p className="text-[11px] font-medium text-[var(--bf-g)] mt-1">{uploadFile[aId]!.name}</p>
                                     )}
                                     <input
                                       ref={(el) => { fileInputRefs.current[aId] = el; }}
                                       type="file"
+                                      accept=".pdf"
                                       className="hidden"
                                       onChange={(e) => {
                                         const f = e.target.files?.[0];
@@ -1534,6 +1540,11 @@ function ActivitiesTab({
                                               {suggest.mismatch_warning}
                                             </p>
                                           )}
+                                          {suggest.relevance_reason && (
+                                            <p className="text-[11.5px] text-[#9a3412] leading-relaxed mb-1">
+                                              <span className="font-semibold">{"Lý do: "}</span>{suggest.relevance_reason}
+                                            </p>
+                                          )}
                                         </div>
                                         <div className="flex items-center gap-2">
                                           <button
@@ -1548,7 +1559,7 @@ function ActivitiesTab({
                                             {"Upload file khác"}
                                           </button>
                                           <button
-                                            onClick={() => handleComplete(aId, "file_upload", editDesc[aId] || suggest.description)}
+                                            onClick={() => handleComplete(aId, "file_upload", editDesc[aId] || suggest.description, true)}
                                             disabled={completeLoading[aId]}
                                             className="inline-flex items-center gap-1.5 px-3 py-[5px] rounded-full text-[12px] font-semibold bg-[#fb923c] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60"
                                           >
@@ -1562,18 +1573,21 @@ function ActivitiesTab({
                                   /* is_relevant === null */
                                   return (
                                     <div className="space-y-2">
-                                      <div className="rounded-[12px] p-3 bg-[var(--bf-soft)] border border-[var(--bf-line)]">
+                                      <div className="rounded-[12px] p-3 bg-[#fefce8] border border-[#facc15]/30">
                                         <div className="flex items-center gap-2 mb-2">
-                                          <MinusCircle className="size-4 text-[var(--bf-ink3)]" />
-                                          <span className="text-[12.5px] font-bold text-[var(--bf-ink2)]">
+                                          <AlertTriangle className="size-4 text-[#ca8a04]" />
+                                          <span className="text-[12.5px] font-bold text-[#a16207]">
                                             {"Không nhận dạng được"}
                                           </span>
                                         </div>
+                                        <p className="text-[11.5px] text-[#a16207] font-medium mb-2">
+                                          {"AI không đọc được nội dung file. Vui lòng nhập mô tả thủ công."}
+                                        </p>
                                         <textarea
                                           value={editDesc[aId] || ""}
                                           onChange={(e) => setEditDesc((prev) => ({ ...prev, [aId]: e.target.value }))}
                                           rows={2}
-                                          className="w-full rounded-[8px] bg-white/60 px-3 py-2 text-[12px] font-medium outline-none focus:ring-2 focus:ring-[var(--bf-g)] resize-none"
+                                          className="w-full rounded-[8px] bg-white/80 px-3 py-2 text-[12px] font-medium outline-none focus:ring-2 focus:ring-[#facc15] resize-none"
                                           placeholder="Nhập mô tả thủ công..."
                                         />
                                       </div>

@@ -284,12 +284,12 @@ function UploadTenderDialog() {
                 <span className="block text-[13px]">
                   {files.length > 0 ? "Thêm file khác" : "Kéo thả hoặc nhấn để chọn file PDF"}
                 </span>
-                <small className="block font-medium opacity-70 text-[12px]">PDF, DOCX - Tối đa 50MB/file</small>
+                <small className="block font-medium opacity-70 text-[12px]">Chỉ hỗ trợ PDF - Tối đa 50MB/file</small>
               </button>
               <input
                 ref={fileRef}
                 type="file"
-                accept=".pdf,.docx,.doc"
+                accept=".pdf"
                 multiple
                 className="hidden"
                 onChange={(e) => {

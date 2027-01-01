@@ -268,12 +268,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Menu className="size-[18px]" />
           </button>
 
-          {/* Search */}
-          <div className="flex-1 max-w-[420px] flex items-center gap-2 bg-[var(--bf-card)] rounded-full h-[44px] px-4">
-            <Search className="size-[18px] text-[var(--bf-ink3)]" />
-            <input className="bg-transparent outline-none w-full font-medium text-[13.5px]" placeholder="Tìm gói thầu, hợp đồng, nhân sự" />
-          </div>
-
           <div className="flex-1" />
 
           {/* User */}

@@ -287,6 +287,43 @@ def _reevaluate_tender(
             })
             session.commit()
 
+        # Sync activities: mark upgraded requirements' activities as SKIPPED
+        _sync_activities_after_reevaluation(engine, tender_id, detail.get("changes", []))
+
         logger.info(f"[reevaluate] Updated tender {tender_id[:8]}: {detail['upgraded']} requirements upgraded")
 
     return detail
+
+
+def _sync_activities_after_reevaluation(engine, tender_id: str, changes: list[dict]):
+    """Mark activities as SKIPPED when their requirement was upgraded to Đạt."""
+    if not changes:
+        return
+
+    upgraded_req_ids = [c["requirement_id"] for c in changes if c.get("requirement_id")]
+    if not upgraded_req_ids:
+        return
+
+    try:
+        with Session(engine) as session:
+            # Find TODO/IN_PROGRESS activities linked to upgraded requirements
+            placeholders = ", ".join(f":r{i}" for i in range(len(upgraded_req_ids)))
+            params = {"tid": tender_id}
+            params.update({f"r{i}": rid for i, rid in enumerate(upgraded_req_ids)})
+
+            result = session.execute(text(
+                f"UPDATE tender_activities SET status = 'DONE', "
+                f"completion_type = 'auto_reevaluate', "
+                f"completion_note = 'AI tự động hoàn thành — tiêu chí đã Đạt sau đánh giá lại từ hồ sơ năng lực', "
+                f"completed_at = now(), "
+                f"updated_at = now() "
+                f"WHERE tender_id = :tid AND requirement_id IN ({placeholders}) "
+                f"AND UPPER(status) IN ('TODO', 'IN_PROGRESS')"
+            ), params)
+            skipped = result.rowcount
+            session.commit()
+
+            if skipped:
+                logger.info(f"[sync_activities] Skipped {skipped} activities for upgraded requirements: {upgraded_req_ids}")
+    except Exception as e:
+        logger.warning(f"[sync_activities] Failed: {e}")

@@ -36,7 +36,7 @@ class ActivityDAL(BaseDAL[TenderActivity]):
         ).group_by(TenderActivity.status)
         result = await self.session.execute(stmt)
         raw_counts = {row[0]: row[1] for row in result.fetchall()}
-        # Normalize keys for case-insensitive lookup
+        # Normalize keys to uppercase
         counts = {(k or "").upper(): v for k, v in raw_counts.items()}
         total = sum(counts.values())
         done = counts.get("DONE", 0) + counts.get("SKIPPED", 0)
