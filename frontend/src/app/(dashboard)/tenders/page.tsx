@@ -12,8 +12,10 @@ import {
   FileText,
   CheckCircle2,
   X,
+  ChevronDown,
 } from "lucide-react";
 import Link from "next/link";
+import { Paginated } from "@/components/paginated";
 
 interface TenderItem {
   id: string;
@@ -43,25 +45,91 @@ function formatDate(iso: string | null): string {
   });
 }
 
+const STATUS_MAP: Record<string, { label: string; cls: string }> = {
+  open: { label: "Đang mở", cls: "bg-[var(--bf-g2)] text-[var(--bf-gd)]" },
+  draft: { label: "Nháp", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
+  analyzing: { label: "Đang phân tích", cls: "bg-[var(--bf-g2)] text-[var(--bf-gd)]" },
+  analyzed: { label: "Đã phân tích", cls: "bg-[var(--bf-vibg)] text-[var(--bf-vit)]" },
+  matched: { label: "Đã matching", cls: "bg-[var(--bf-vibg)] text-[var(--bf-vit)]" },
+  bid: { label: "Tham gia", cls: "bg-[var(--bf-g2)] text-[var(--bf-gd)]" },
+  no_bid: { label: "Không tham gia", cls: "bg-[var(--bf-redbg)] text-[var(--bf-redt)]" },
+  won: { label: "Trúng thầu", cls: "bg-[var(--bf-ambg)] text-[var(--bf-amt)]" },
+  lost: { label: "Trượt thầu", cls: "bg-[var(--bf-redbg)] text-[var(--bf-redt)]" },
+  matching: { label: "Đang matching", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
+  preparing: { label: "Đang chuẩn bị", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
+  submitted: { label: "Đã nộp", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
+  cancelled: { label: "Đã huỷ", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
+  expired: { label: "Hết hạn", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
+};
+
 function statusTag(status: string) {
-  const map: Record<string, { label: string; cls: string }> = {
-    open: { label: "Đang mở", cls: "bg-[var(--bf-g2)] text-[var(--bf-gd)]" },
-    draft: { label: "Nháp", cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" },
-    analyzing: { label: "Đang phân tích", cls: "bg-[var(--bf-g2)] text-[var(--bf-gd)]" },
-    analyzed: { label: "Đã phân tích", cls: "bg-[var(--bf-vibg)] text-[var(--bf-vit)]" },
-    matched: { label: "Đã matching", cls: "bg-[var(--bf-vibg)] text-[var(--bf-vit)]" },
-    bid: { label: "Tham gia", cls: "bg-[var(--bf-g2)] text-[var(--bf-gd)]" },
-    no_bid: { label: "Không tham gia", cls: "bg-[var(--bf-redbg)] text-[var(--bf-redt)]" },
-    won: { label: "Trúng thầu", cls: "bg-[var(--bf-ambg)] text-[var(--bf-amt)]" },
-    lost: { label: "Trượt thầu", cls: "bg-[var(--bf-redbg)] text-[var(--bf-redt)]" },
-  };
-  const cfg = map[status?.toLowerCase()] || { label: status, cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" };
+  const cfg = STATUS_MAP[status?.toLowerCase()] || { label: status, cls: "bg-[var(--bf-n1)] text-[var(--bf-n1t)]" };
   return (
     <span className={`inline-flex items-center gap-1 text-[12.5px] font-bold rounded-full px-[11px] py-[3px] whitespace-nowrap ${cfg.cls}`}>
       {cfg.label}
     </span>
   );
 }
+
+const DAY_MS = 86_400_000;
+
+type FilterOption = { value: string; label: string; match: (t: TenderItem) => boolean };
+
+function daysUntil(iso: string): number {
+  return (new Date(iso).getTime() - Date.now()) / DAY_MS;
+}
+
+const DEADLINE_OPTIONS: FilterOption[] = [
+  { value: "7d", label: "Còn hạn trong 7 ngày", match: (t) => !!t.submission_deadline && daysUntil(t.submission_deadline) >= 0 && daysUntil(t.submission_deadline) <= 7 },
+  { value: "30d", label: "Còn hạn trong 30 ngày", match: (t) => !!t.submission_deadline && daysUntil(t.submission_deadline) >= 0 && daysUntil(t.submission_deadline) <= 30 },
+  { value: "expired", label: "Đã quá hạn", match: (t) => !!t.submission_deadline && daysUntil(t.submission_deadline) < 0 },
+  { value: "none", label: "Chưa có hạn nộp", match: (t) => !t.submission_deadline },
+];
+
+const VALUE_OPTIONS: FilterOption[] = [
+  { value: "lt1", label: "Dưới 1 tỷ", match: (t) => !!t.estimated_value && t.estimated_value < 1e9 },
+  { value: "1to10", label: "1 – dưới 10 tỷ", match: (t) => !!t.estimated_value && t.estimated_value >= 1e9 && t.estimated_value < 10e9 },
+  { value: "10to50", label: "10 – dưới 50 tỷ", match: (t) => !!t.estimated_value && t.estimated_value >= 10e9 && t.estimated_value < 50e9 },
+  { value: "gte50", label: "Từ 50 tỷ", match: (t) => !!t.estimated_value && t.estimated_value >= 50e9 },
+  { value: "none", label: "Chưa có giá trị", match: (t) => !t.estimated_value },
+];
+
+const UPLOADED_OPTIONS: FilterOption[] = [
+  { value: "today", label: "Hôm nay", match: (t) => new Date(t.created_at).toDateString() === new Date().toDateString() },
+  { value: "7d", label: "7 ngày qua", match: (t) => daysUntil(t.created_at) >= -7 },
+  { value: "30d", label: "30 ngày qua", match: (t) => daysUntil(t.created_at) >= -30 },
+  { value: "90d", label: "90 ngày qua", match: (t) => daysUntil(t.created_at) >= -90 },
+];
+
+function matchesOption(options: FilterOption[], value: string, t: TenderItem): boolean {
+  return options.find((o) => o.value === value)?.match(t) ?? true;
+}
+
+function FilterSelect({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`h-[42px] appearance-none rounded-full pl-[16px] pr-[38px] font-medium text-[13px] outline-none cursor-pointer border-[1.5px] bg-[var(--bf-soft)] focus:border-[var(--bf-ink)] ${value ? "border-[var(--bf-ink)]" : "border-transparent"}`}
+      >
+        <option value="">{label}: Tất cả</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 size-[15px] text-[var(--bf-ink3)]" />
+    </div>
+  );
+}
+
+const NO_FILTERS = { status: "", deadline: "", value: "", uploaded: "" };
 
 function UploadTenderDialog() {
   const router = useRouter();
@@ -286,25 +354,35 @@ function UploadTenderDialog() {
 
 export default function TendersPage() {
   const [searchText, setSearchText] = useState("");
+  const [filters, setFilters] = useState(NO_FILTERS);
   const { data: tenders, isLoading, isError } = useQuery<TenderItem[]>({
-    queryKey: ["tenders"],
+    queryKey: ["tenders", { pageSize: 100 }],
     queryFn: async () => {
-      const { data } = await apiClient.get("/tenders");
+      const { data } = await apiClient.get("/tenders", { params: { page_size: 100 } });
       return data;
     },
   });
 
+  const query = searchText.toLowerCase();
   const filtered = tenders?.filter(t =>
-    !searchText || t.title.toLowerCase().includes(searchText.toLowerCase()) ||
-    t.procuring_entity?.toLowerCase().includes(searchText.toLowerCase())
+    (!query || t.title.toLowerCase().includes(query) || !!t.procuring_entity?.toLowerCase().includes(query)) &&
+    (!filters.status || t.status?.toLowerCase() === filters.status) &&
+    matchesOption(DEADLINE_OPTIONS, filters.deadline, t) &&
+    matchesOption(VALUE_OPTIONS, filters.value, t) &&
+    matchesOption(UPLOADED_OPTIONS, filters.uploaded, t)
   );
+  const statusOptions = Array.from(new Set(tenders?.map(t => t.status?.toLowerCase()).filter(Boolean)))
+    .map(value => ({ value, label: STATUS_MAP[value]?.label ?? value }));
+  const hasFilters = Object.values(filters).some(Boolean);
+  const setFilter = (key: keyof typeof NO_FILTERS) => (value: string) =>
+    setFilters(prev => ({ ...prev, [key]: value }));
 
   return (
     <div className="flex flex-col gap-[14px]">
       {/* Header */}
       <div className="flex items-end gap-[14px] flex-wrap">
         <div className="flex-1 min-w-[280px]">
-          <h1>Tìm gói thầu</h1>
+          <h1>Danh sách gói thầu</h1>
           <p className="text-[var(--bf-ink2)] font-medium text-[13px] mt-2">
             Quản lý và theo dõi các gói thầu đang mở.
           </p>
@@ -334,7 +412,20 @@ export default function TendersPage() {
       {/* Table */}
       <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
         <header className="flex items-center gap-2 mb-[14px] flex-wrap">
-          <h2 className="text-[17px] font-bold tracking-[-0.015em]">Danh sách gói thầu</h2>
+          <FilterSelect label="Hạn nộp" value={filters.deadline} options={DEADLINE_OPTIONS} onChange={setFilter("deadline")} />
+          <FilterSelect label="Giá trị" value={filters.value} options={VALUE_OPTIONS} onChange={setFilter("value")} />
+          <FilterSelect label="Trạng thái" value={filters.status} options={statusOptions} onChange={setFilter("status")} />
+          <FilterSelect label="Ngày tải lên" value={filters.uploaded} options={UPLOADED_OPTIONS} onChange={setFilter("uploaded")} />
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => setFilters(NO_FILTERS)}
+              className="inline-flex items-center gap-1 h-[42px] px-2 font-bold text-[13px] text-[var(--bf-ink3)] hover:text-[var(--bf-ink)] cursor-pointer"
+            >
+              <X className="size-[14px]" />
+              Xoá lọc
+            </button>
+          )}
           <div className="flex-1" />
           {/* Search within table */}
           <div className="max-w-[320px] flex items-center gap-2 bg-[var(--bf-soft)] rounded-full px-[14px] h-[42px] flex-1">
@@ -361,61 +452,65 @@ export default function TendersPage() {
         {filtered && filtered.length === 0 && !isLoading && (
           <div className="text-center py-[44px] px-5">
             <div className="bf-orb mx-auto mb-4" />
-            <h2 className="text-[17px] font-bold tracking-[-0.015em] mb-[6px]">Chưa có gói thầu nào</h2>
-            <p className="text-[var(--bf-ink2)] max-w-[46ch] mx-auto mb-[18px]">Tải lên hồ sơ mời thầu để bắt đầu.</p>
+            <h2 className="text-[17px] font-bold tracking-[-0.015em] mb-[6px]">{tenders?.length ? "Không có gói thầu phù hợp" : "Chưa có gói thầu nào"}</h2>
+            <p className="text-[var(--bf-ink2)] max-w-[46ch] mx-auto mb-[18px]">{tenders?.length ? "Thử đổi bộ lọc hoặc từ khoá tìm kiếm." : "Tải lên hồ sơ mời thầu để bắt đầu."}</p>
           </div>
         )}
         {filtered && filtered.length > 0 && (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Mã TBMT</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tên gói thầu</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Chủ đầu tư</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Giá trị</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Hạn nộp</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Trạng thái</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Win %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((t) => (
-                  <tr key={t.id} className="cursor-pointer group" onClick={() => window.location.href = `/tenders/${t.id}`}>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-mono text-[12px] font-medium rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {t.tender_code || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      <Link href={`/tenders/${t.id}`} className="font-bold hover:underline">
-                        {t.title}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {t.procuring_entity || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {formatCurrency(t.estimated_value)}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {formatDate(t.submission_deadline)}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {statusTag(t.status)}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {t.win_probability != null ? (
-                        <span className="font-bold text-[var(--bf-gd)]">
-                          {(t.win_probability * 100).toFixed(0)}%
-                        </span>
-                      ) : (
-                        <span className="text-[var(--bf-ink3)] text-[12.5px] font-medium">Chưa đánh giá</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginated items={filtered} resetKey={searchText + JSON.stringify(filters)}>
+            {(rows) => (
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Mã TBMT</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tên gói thầu</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Chủ đầu tư</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Giá trị</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Hạn nộp</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Trạng thái</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] ">Điều kiện dự thầu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((t) => (
+                      <tr key={t.id} className="cursor-pointer group" onClick={() => window.location.href = `/tenders/${t.id}`}>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-mono text-[12px] font-medium rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {t.tender_code || "\u2014"}
+                        </td>
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <Link href={`/tenders/${t.id}`} className="font-bold hover:underline">
+                            {t.title}
+                          </Link>
+                        </td>
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {t.procuring_entity || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {formatCurrency(t.estimated_value)}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {formatDate(t.submission_deadline)}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {statusTag(t.status)}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {t.win_probability != null ? (
+                            <span className="font-bold text-[var(--bf-gd)]">
+                              {(t.win_probability * 100).toFixed(0)}%
+                            </span>
+                          ) : (
+                            <span className="text-[var(--bf-ink3)] text-[12.5px] font-medium">Chưa đánh giá</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paginated>
         )}
       </div>
     </div>
