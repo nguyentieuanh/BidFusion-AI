@@ -178,25 +178,46 @@ export default function AITasksPage() {
     queryFn: async () => (await apiClient.get("/monitoring/llm-provider")).data,
   });
 
-  const switchStepMutation = useMutation({
-    mutationFn: async ({ step, provider }: { step: string; provider: string }) =>
-      (await apiClient.post("/monitoring/llm-provider", { step, provider })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
-  });
+  // Local draft state for pending changes
+  const [draft, setDraft] = useState<Record<string, { provider?: string; model_alias?: string }>>({});
+  const [draftDefault, setDraftDefault] = useState<string | null>(null);
+  const hasDraftChanges = Object.keys(draft).length > 0 || draftDefault !== null;
 
-  const switchStepModelMutation = useMutation({
-    mutationFn: async ({ step, model_alias }: { step: string; model_alias: string }) =>
-      (await apiClient.post("/monitoring/llm-provider/model", { step, model_alias })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
-  });
-
-  const switchDefaultMutation = useMutation({
-    mutationFn: async (provider: string) =>
-      (await apiClient.post("/monitoring/llm-provider/default", { provider })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      // Save default provider
+      if (draftDefault) {
+        await apiClient.post("/monitoring/llm-provider/default", { provider: draftDefault });
+      }
+      // Save per-step changes
+      for (const [step, changes] of Object.entries(draft)) {
+        if (changes.provider) {
+          await apiClient.post("/monitoring/llm-provider", { step, provider: changes.provider });
+        }
+        if (changes.model_alias) {
+          await apiClient.post("/monitoring/llm-provider/model", { step, model_alias: changes.model_alias });
+        }
+      }
+    },
+    onSuccess: () => {
+      setDraft({});
+      setDraftDefault(null);
+      queryClient.invalidateQueries({ queryKey: ["llm-provider"] });
+    },
   });
 
   const prov = providerQuery.data;
+
+  // Helper: get effective value (draft override or server value)
+  function getStepProvider(stepKey: string) {
+    return draft[stepKey]?.provider || prov?.steps[stepKey]?.provider || "";
+  }
+  function getStepModel(stepKey: string) {
+    return draft[stepKey]?.model_alias || prov?.steps[stepKey]?.model_alias || "V Flash";
+  }
+  function getDefaultProvider() {
+    return draftDefault || prov?.default_provider || "gemini";
+  }
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -235,10 +256,10 @@ export default function AITasksPage() {
                 {["gemini", "smartbot"].map((p) => (
                   <button
                     key={p}
-                    onClick={() => switchDefaultMutation.mutate(p)}
-                    disabled={switchDefaultMutation.isPending || (p === "gemini" && !prov.gemini_configured) || (p === "smartbot" && !prov.smartbot_configured)}
+                    onClick={() => setDraftDefault(p === prov.default_provider ? null : p)}
+                    disabled={(p === "gemini" && !prov.gemini_configured) || (p === "smartbot" && !prov.smartbot_configured)}
                     className={`px-4 py-1.5 rounded-full text-[12.5px] font-bold transition-all cursor-pointer disabled:opacity-40 ${
-                      prov.default_provider === p ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
+                      getDefaultProvider() === p ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
                     }`}
                   >
                     {p === "gemini" ? "Gemini" : "SmartBot"}
@@ -254,53 +275,65 @@ export default function AITasksPage() {
             <div className="rounded-[14px] bg-[var(--bf-soft)] p-4">
               <p className="text-[12px] font-bold text-[var(--bf-ink3)] mb-3">CẤU HÌNH TỪNG BƯỚC</p>
               <div className="space-y-2">
-                {Object.entries(prov.steps).map(([stepKey, stepInfo]) => (
-                  <div key={stepKey} className="flex items-center gap-3 py-1.5">
-                    <span className="text-[13px] font-semibold w-[180px] shrink-0">{stepInfo.label}</span>
-                    {/* Provider toggle */}
-                    <div className="inline-flex gap-[2px] bg-[var(--bf-card)] rounded-full p-0.5">
-                      {stepInfo.supports.map((p) => (
-                        <button
-                          key={p}
-                          onClick={() => switchStepMutation.mutate({ step: stepKey, provider: p })}
-                          disabled={switchStepMutation.isPending}
-                          className={`px-3 py-1 rounded-full text-[11.5px] font-bold transition-all cursor-pointer ${
-                            stepInfo.provider === p
-                              ? "bg-[var(--bf-g)] text-white"
-                              : "text-[var(--bf-ink3)] hover:bg-[var(--bf-n1)]"
-                          }`}
+                {Object.entries(prov.steps).map(([stepKey, stepInfo]) => {
+                  const effProvider = getStepProvider(stepKey);
+                  const effModel = getStepModel(stepKey);
+                  return (
+                    <div key={stepKey} className="flex items-center gap-3 py-1.5">
+                      <span className="text-[13px] font-semibold w-[180px] shrink-0">{stepInfo.label}</span>
+                      <div className="inline-flex gap-[2px] bg-[var(--bf-card)] rounded-full p-0.5">
+                        {stepInfo.supports.map((p) => (
+                          <button
+                            key={p}
+                            onClick={() => setDraft((d) => ({ ...d, [stepKey]: { ...d[stepKey], provider: p } }))}
+                            className={`px-3 py-1 rounded-full text-[11.5px] font-bold transition-all cursor-pointer ${
+                              effProvider === p ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink3)] hover:bg-[var(--bf-n1)]"
+                            }`}
+                          >
+                            {p === "gemini" ? "Gemini" : "SmartBot"}
+                          </button>
+                        ))}
+                      </div>
+                      {effProvider === "gemini" && (
+                        <select
+                          value={effModel}
+                          onChange={(e) => setDraft((d) => ({ ...d, [stepKey]: { ...d[stepKey], model_alias: e.target.value } }))}
+                          className="rounded-[8px] bg-[var(--bf-card)] border border-[var(--bf-line)] px-2 py-1 text-[11px] font-bold text-[var(--bf-vit)] cursor-pointer"
                         >
-                          {p === "gemini" ? "Gemini" : "SmartBot"}
-                        </button>
-                      ))}
+                          <option value="V Flash">V Flash</option>
+                          <option value="V Swift">V Swift</option>
+                          <option value="V Pro">V Pro</option>
+                        </select>
+                      )}
+                      <span className="text-[10px] text-[var(--bf-ink3)] font-mono">{stepInfo.model_name}</span>
+                      {stepInfo.supports.length === 1 && (
+                        <span className="text-[11px] text-[var(--bf-amt)] font-semibold">only</span>
+                      )}
                     </div>
-                    {/* Model alias selector (only for Gemini steps) */}
-                    {stepInfo.provider === "gemini" && (
-                      <select
-                        value={stepInfo.model_alias}
-                        onChange={(e) => switchStepModelMutation.mutate({ step: stepKey, model_alias: e.target.value })}
-                        className="rounded-[8px] bg-[var(--bf-card)] border border-[var(--bf-line)] px-2 py-1 text-[11px] font-bold text-[var(--bf-vit)] cursor-pointer"
-                      >
-                        <option value="V Flash">V Flash</option>
-                        <option value="V Swift">V Swift</option>
-                        <option value="V Pro">V Pro</option>
-                      </select>
-                    )}
-                    {/* Show resolved model name */}
-                    <span className="text-[10px] text-[var(--bf-ink3)] font-mono">{stepInfo.model_name}</span>
-                    {stepInfo.supports.length === 1 && (
-                      <span className="text-[11px] text-[var(--bf-amt)] font-semibold">only</span>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
-            {(switchStepMutation.isSuccess || switchDefaultMutation.isSuccess) && (
-              <p className="text-[12.5px] font-semibold text-[var(--bf-g)]">
-                Đã lưu. Áp dụng cho phân tích tiếp theo.
-              </p>
-            )}
+            {/* Save button */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => saveMutation.mutate()}
+                disabled={!hasDraftChanges || saveMutation.isPending}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-bold bg-[var(--bf-g)] text-white hover:opacity-90 transition-all disabled:opacity-40 cursor-pointer"
+              >
+                {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                Lưu cấu hình
+              </button>
+              {hasDraftChanges && (
+                <span className="text-[12px] text-[var(--bf-amt)] font-semibold">Có thay đổi chưa lưu</span>
+              )}
+              {saveMutation.isSuccess && !hasDraftChanges && (
+                <span className="text-[12.5px] font-semibold text-[var(--bf-g)]">
+                  Đã lưu. Áp dụng cho phân tích tiếp theo.
+                </span>
+              )}
+            </div>
           </div>
         ) : null}
       </div>
