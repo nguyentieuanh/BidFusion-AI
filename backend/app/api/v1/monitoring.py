@@ -196,3 +196,79 @@ async def set_default_provider(data: LLMDefaultUpdate, admin: AdminUser) -> dict
         if _step_providers[step] == data.provider:
             del _step_providers[step]
     return {"message": f"Mặc định: {data.provider}", "provider": data.provider}
+
+
+# ─── Gemini Model Config ──────────────────────────────────
+
+@router.get("/gemini-models")
+async def get_gemini_models(admin: AdminUser) -> dict:
+    """Get current Gemini model config + available models."""
+    from app.agents.shared.llm_client import MODEL_MAP, DEFAULT_MODEL
+    try:
+        from google import genai
+        client = genai.Client(api_key=settings.API_KEY)
+        available = []
+        for m in client.models.list():
+            name = m.name.replace("models/", "")
+            if "flash" in name or "pro" in name:
+                available.append({
+                    "name": name,
+                    "input_tokens": getattr(m, "input_token_limit", None),
+                    "output_tokens": getattr(m, "output_token_limit", None),
+                })
+    except Exception as e:
+        available = [{"name": "Error listing models", "error": str(e)}]
+
+    return {
+        "current_mapping": MODEL_MAP,
+        "default_model": DEFAULT_MODEL,
+        "available_models": sorted(available, key=lambda x: x["name"]),
+    }
+
+
+class GeminiModelUpdate(BaseModel):
+    alias: str  # "V Flash", "V Swift", "V Pro"
+    model_name: str  # "gemini-3.8-flash", etc.
+
+
+@router.post("/gemini-models")
+async def set_gemini_model(data: GeminiModelUpdate, admin: AdminUser) -> dict:
+    """Change which Gemini model an alias maps to."""
+    from app.agents.shared.llm_client import MODEL_MAP
+    if data.alias not in MODEL_MAP:
+        return {"error": f"Alias '{data.alias}' không tồn tại. Có: {list(MODEL_MAP.keys())}"}
+    MODEL_MAP[data.alias] = data.model_name
+    MODEL_MAP[data.model_name] = data.model_name  # Also map direct name
+    return {"message": f"{data.alias} → {data.model_name}", "mapping": MODEL_MAP}
+
+
+class GeminiTestRequest(BaseModel):
+    model_name: str
+
+
+@router.post("/gemini-models/test")
+async def test_gemini_model(data: GeminiTestRequest, admin: AdminUser) -> dict:
+    """Test a Gemini model with a simple prompt."""
+    import time
+    try:
+        from google import genai
+        from google.genai.types import GenerateContentConfig
+        client = genai.Client(api_key=settings.API_KEY)
+        t0 = time.time()
+        response = client.models.generate_content(
+            model=data.model_name,
+            contents="Trả lời đúng 1 từ: Xin chào",
+            config=GenerateContentConfig(temperature=0, max_output_tokens=50),
+        )
+        duration = round(time.time() - t0, 2)
+        usage = response.usage_metadata
+        return {
+            "success": True,
+            "model": data.model_name,
+            "response": (response.text or "")[:100],
+            "tokens_in": usage.prompt_token_count,
+            "tokens_out": usage.candidates_token_count,
+            "duration_s": duration,
+        }
+    except Exception as e:
+        return {"success": False, "model": data.model_name, "error": str(e)[:200]}

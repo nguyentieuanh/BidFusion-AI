@@ -234,16 +234,16 @@ def _extract_tender_info(pdf_path: str, work_dir: str) -> dict:
 
 
 def _extract_tender_info_from_markdown(markdown_path: str) -> dict:
-    """Extract general tender info from first 5 pages of HSMT markdown."""
+    """Extract general tender info from first 15-20 pages of HSMT markdown."""
     from app.agents.shared.llm_client import call_llm_json
 
     try:
         md_text = Path(markdown_path).read_text()
-        # Take first ~15K chars (roughly 5 pages)
-        md_first = md_text[:15000]
+        # Take first ~50K chars (roughly 15-20 pages) — thông tin chung có thể nằm ở BDL trang 20+
+        md_first = md_text[:50000]
         result = call_llm_json(
             step="extract_toc",
-            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG (5 trang đầu HSMT):\n{md_first}',
+            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG (15-20 trang đầu HSMT):\n{md_first}',
             max_tokens=1000,
         )
         logger.info(f"[extract_tender_info] Extracted from HSMT: {list(result.keys())}")

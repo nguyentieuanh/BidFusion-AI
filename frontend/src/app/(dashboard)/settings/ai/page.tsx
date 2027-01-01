@@ -21,6 +21,12 @@ interface StepConfig {
   supports: string[];
 }
 
+interface GeminiModelsInfo {
+  current_mapping: Record<string, string>;
+  default_model: string;
+  available_models: Array<{ name: string; input_tokens?: number; output_tokens?: number }>;
+}
+
 interface LLMProviderInfo {
   default_provider: string;
   gemini_configured: boolean;
@@ -276,6 +282,9 @@ export default function AITasksPage() {
         ) : null}
       </div>
 
+      {/* Gemini Model Config */}
+      <GeminiModelConfig />
+
       {/* AI Tasks header */}
       <div className="flex items-center gap-2 mt-2">
         <Sparkles className="size-4 text-[var(--bf-vit)]" />
@@ -337,6 +346,114 @@ export default function AITasksPage() {
           onSaved={() => queryClient.invalidateQueries({ queryKey: ["ai-tasks"] })}
         />
       )}
+    </div>
+  );
+}
+
+
+/* ── Gemini Model Config ── */
+
+function GeminiModelConfig() {
+  const queryClient = useQueryClient();
+  const [customModel, setCustomModel] = useState("");
+  const [testResult, setTestResult] = useState<{ success?: boolean; response?: string; error?: string; duration_s?: number } | null>(null);
+
+  const modelsQuery = useQuery<GeminiModelsInfo>({
+    queryKey: ["gemini-models"],
+    queryFn: async () => (await apiClient.get("/monitoring/gemini-models")).data,
+  });
+
+  const setModelMutation = useMutation({
+    mutationFn: async ({ alias, model_name }: { alias: string; model_name: string }) =>
+      (await apiClient.post("/monitoring/gemini-models", { alias, model_name })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["gemini-models"] }),
+  });
+
+  const testMutation = useMutation({
+    mutationFn: async (model_name: string) =>
+      (await apiClient.post("/monitoring/gemini-models/test", { model_name })).data,
+    onSuccess: (data) => setTestResult(data),
+  });
+
+  const info = modelsQuery.data;
+  if (!info) return null;
+
+  const aliases = ["V Flash", "V Swift", "V Pro"];
+
+  return (
+    <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
+      <header className="flex items-center gap-2 mb-4">
+        <Zap className="size-4 text-[var(--bf-g)]" />
+        <h2 className="text-[15px] font-bold tracking-[-0.01em]">Gemini Model</h2>
+      </header>
+
+      {/* Alias → Model mapping */}
+      <div className="space-y-2.5 mb-4">
+        {aliases.map((alias) => {
+          const current = info.current_mapping[alias] || "?";
+          return (
+            <div key={alias} className="flex items-center gap-3">
+              <span className="text-[13px] font-bold w-[80px] shrink-0">{alias}</span>
+              <select
+                value={current}
+                onChange={(e) => setModelMutation.mutate({ alias, model_name: e.target.value })}
+                className="flex-1 rounded-[10px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2 text-[12.5px] font-medium focus:border-[var(--bf-g)] outline-none cursor-pointer"
+              >
+                {info.available_models.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.name} {m.input_tokens ? `(${Math.round(m.input_tokens / 1000)}K in)` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Custom model input + Test */}
+      <div className="rounded-[14px] bg-[var(--bf-soft)] p-4">
+        <p className="text-[12px] font-bold text-[var(--bf-ink3)] mb-2">THỬ MODEL MỚI</p>
+        <div className="flex gap-2">
+          <input
+            value={customModel}
+            onChange={(e) => setCustomModel(e.target.value)}
+            placeholder="Nhập tên model, VD: gemini-3.8-flash"
+            className="flex-1 rounded-[10px] bg-[var(--bf-card)] border-[1.5px] border-[var(--bf-line)] px-3 py-2 text-[12.5px] font-medium focus:border-[var(--bf-g)] outline-none"
+          />
+          <button
+            onClick={() => customModel && testMutation.mutate(customModel)}
+            disabled={!customModel || testMutation.isPending}
+            className="px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-g)] text-white hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {testMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : "Test"}
+          </button>
+        </div>
+
+        {testResult && (
+          <div className={`mt-3 rounded-[10px] p-3 text-[12.5px] font-medium ${
+            testResult.success ? "bg-[var(--bf-g2)] text-[var(--bf-gd)]" : "bg-[var(--bf-redbg)] text-[var(--bf-redt)]"
+          }`}>
+            {testResult.success ? (
+              <>
+                <span className="font-bold">OK</span> — &quot;{testResult.response}&quot; ({testResult.duration_s}s)
+                <div className="flex gap-2 mt-2">
+                  {aliases.map((alias) => (
+                    <button
+                      key={alias}
+                      onClick={() => { setModelMutation.mutate({ alias, model_name: customModel }); setTestResult(null); }}
+                      className="px-3 py-1 rounded-full text-[11px] font-bold bg-[var(--bf-g)] text-white hover:opacity-90 cursor-pointer"
+                    >
+                      Apply → {alias}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <><span className="font-bold">Lỗi</span> — {testResult.error}</>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
