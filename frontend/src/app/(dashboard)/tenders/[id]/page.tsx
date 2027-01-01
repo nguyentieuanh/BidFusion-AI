@@ -43,6 +43,7 @@ import {
   Check,
   Undo2,
   RefreshCw,
+  X,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -546,12 +547,6 @@ function ExtractionTab({
                       {req.parsed_params && Object.keys(req.parsed_params).length > 0 && (
                         <ParsedParamsTags params={req.parsed_params} />
                       )}
-                      {/* Confidence */}
-                      {req.confidence > 0 && (
-                        <div className="mt-2 max-w-[180px]">
-                          <ConfidenceBar value={req.confidence} />
-                        </div>
-                      )}
                       {/* Max score */}
                       {req.max_score != null && (
                         <span className="inline-flex items-center rounded-full px-2 py-[2px] text-[11px] font-semibold bg-[var(--bf-vibg)] text-[var(--bf-vit)] mt-1.5">
@@ -590,13 +585,37 @@ function MatchingTab({
   const summary = analysis?.matching?.summary;
   const winProb = analysis?.win_probability;
 
+  const [reevaluatingReqId, setReevaluatingReqId] = useState<string | null>(null);
+
   const reevaluateMutation = useMutation({
     mutationFn: async () => (await apiClient.post(`/tenders/${tenderId}/reevaluate`)).data,
     onSuccess: () => {
-      // Poll for updated results after a delay
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 8000);
       setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 15000);
     },
+  });
+
+  const forceRefreshMutation = useMutation({
+    mutationFn: async () => (await apiClient.post(`/tenders/${tenderId}/analyze?force_refresh=true`)).data,
+    onSuccess: () => {
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 10000);
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 20000);
+    },
+  });
+
+  const reevaluateReqMutation = useMutation({
+    mutationFn: async (requirementId: string) => {
+      setReevaluatingReqId(requirementId);
+      return (await apiClient.post(`/tenders/${tenderId}/reevaluate/${requirementId}`)).data;
+    },
+    onSuccess: () => {
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+        setReevaluatingReqId(null);
+      }, 6000);
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 12000);
+    },
+    onError: () => setReevaluatingReqId(null),
   });
 
   /* Empty state */
@@ -654,8 +673,21 @@ function MatchingTab({
               <p className="text-[11px] font-semibold text-[var(--bf-vit)]">Có gap</p>
             </div>
           </div>
-          {/* Reevaluate button */}
-          <div className="flex justify-end mt-3 pt-3 border-t border-[var(--bf-line)]">
+          {/* Reevaluate + Force refresh buttons */}
+          <div className="flex justify-end gap-2 mt-3 pt-3 border-t border-[var(--bf-line)]">
+            <button
+              onClick={() => forceRefreshMutation.mutate()}
+              disabled={forceRefreshMutation.isPending}
+              title="Bóc tách lại PDF, không chạy lại đối chiếu"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-bg3)] text-[var(--bf-t2)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {forceRefreshMutation.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              {forceRefreshMutation.isPending ? "Đang bóc lại..." : "Bóc lại PDF"}
+            </button>
             <button
               onClick={() => reevaluateMutation.mutate()}
               disabled={reevaluateMutation.isPending}
@@ -666,10 +698,10 @@ function MatchingTab({
               ) : (
                 <RefreshCw className="size-3.5" />
               )}
-              {reevaluateMutation.isPending ? "Đang đánh giá lại..." : "Đánh giá lại với HSNL hiện tại"}
+              {reevaluateMutation.isPending ? "Đang đánh giá lại..." : "Chỉ đối chiếu lại"}
             </button>
-            {reevaluateMutation.isSuccess && (
-              <span className="ml-3 text-[12px] text-[var(--bf-g)] font-semibold self-center">
+            {(reevaluateMutation.isSuccess || forceRefreshMutation.isSuccess) && (
+              <span className="ml-1 text-[12px] text-[var(--bf-g)] font-semibold self-center">
                 Đã gửi yêu cầu, kết quả cập nhật sau vài giây
               </span>
             )}
@@ -792,6 +824,22 @@ function MatchingTab({
                         <p className="text-[11px] font-bold text-[var(--bf-redt)] uppercase tracking-wide mb-1">Thiếu sót / Khoảng trống</p>
                         <p className="text-[12px] text-[var(--bf-redt)] leading-relaxed font-medium">{mr.gap}</p>
                       </div>
+                    )}
+
+                    {/* Per-requirement re-evaluate button — only for non-pass */}
+                    {!isPass(mr.conclusion) && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); reevaluateReqMutation.mutate(mr.requirement_id); }}
+                        disabled={reevaluatingReqId === mr.requirement_id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold bg-[var(--bf-vibg)] text-[var(--bf-vit)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
+                      >
+                        {reevaluatingReqId === mr.requirement_id ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="size-3" />
+                        )}
+                        {reevaluatingReqId === mr.requirement_id ? "Đang đánh giá lại..." : "Đánh giá lại tiêu chí này"}
+                      </button>
                     )}
                   </div>
                 )}
@@ -988,6 +1036,7 @@ function ActivitiesTab({
   const [completeLoading, setCompleteLoading] = useState<Record<string, boolean>>({});
   const [completeError, setCompleteError] = useState<Record<string, string | null>>({});
   const [dragOver, setDragOver] = useState<Record<string, boolean>>({});
+  const [justCompleted, setJustCompleted] = useState<{ requirementId: string; title: string } | null>(null);
 
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const noteFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -1088,6 +1137,14 @@ function ActivitiesTab({
       if (skipEmbedding) payload.skip_embedding = true;
       await apiClient.post(`/tenders/${tenderId}/activities/${activityId}/complete`, payload);
       invalidateActivities();
+      // Find the activity to get its requirement_id for the reevaluate banner
+      const completedActivity = activities.find(a => a.id === activityId);
+      if (completedActivity?.requirement_id && !skipEmbedding) {
+        setJustCompleted({
+          requirementId: completedActivity.requirement_id,
+          title: completedActivity.title,
+        });
+      }
       setActiveMode((prev) => ({ ...prev, [activityId]: null }));
       setUploadFile((prev) => ({ ...prev, [activityId]: null }));
       setUploadResult((prev) => ({ ...prev, [activityId]: null }));
@@ -1161,6 +1218,27 @@ function ActivitiesTab({
             <span>{progress.done}/{progress.total} hoàn thành</span>
             <span>{progress.pending} còn lại</span>
           </div>
+        </div>
+      )}
+
+      {/* Reevaluate suggestion banner — after completing an activity */}
+      {justCompleted && (
+        <div className="bg-[var(--bf-vibg)] rounded-[18px] p-4 flex items-center gap-3">
+          <Sparkles className="size-5 text-[var(--bf-vit)] shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-bold text-[var(--bf-vit)]">
+              Bạn vừa bổ sung bằng chứng cho {justCompleted.requirementId}
+            </p>
+            <p className="text-[12px] text-[var(--bf-ink2)] font-medium mt-0.5">
+              Chuyển sang tab &quot;Đối chiếu&quot; và bấm &quot;Đánh giá lại&quot; để cập nhật kết quả.
+            </p>
+          </div>
+          <button
+            onClick={() => setJustCompleted(null)}
+            className="size-6 rounded-full grid place-items-center text-[var(--bf-ink3)] hover:bg-white/30 shrink-0 cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
         </div>
       )}
 
@@ -1742,31 +1820,6 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
     },
   });
 
-  /* ---- Deactivate tender ---- */
-  const [deactivateOpen, setDeactivateOpen] = useState(false);
-  const [deactivateReason, setDeactivateReason] = useState("");
-
-  const deactivateMutation = useMutation({
-    mutationFn: async (reason: string) =>
-      (await apiClient.post(`/tenders/${id}/deactivate`, { reason })).data,
-    onSuccess: () => {
-      setDeactivateOpen(false);
-      setDeactivateReason("");
-      queryClient.invalidateQueries({ queryKey: ["tender", id] });
-      queryClient.invalidateQueries({ queryKey: ["tenders"] });
-    },
-  });
-
-  const reactivateMutation = useMutation({
-    mutationFn: async () => (await apiClient.post(`/tenders/${id}/reactivate`)).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tender", id] });
-      queryClient.invalidateQueries({ queryKey: ["tenders"] });
-    },
-  });
-
-  const isDeactivated = tender?.status?.toLowerCase() === "no_bid";
-
   /* ---- Edit tender info ---- */
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -1933,72 +1986,8 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             )}
             {isAnalyzing ? "AI đang phân tích..." : "Chạy AI phân tích"}
           </button>
-          {isDeactivated ? (
-            <button
-              onClick={() => reactivateMutation.mutate()}
-              disabled={reactivateMutation.isPending}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-g)] shadow-[inset_0_0_0_1.3px_var(--bf-g)] hover:bg-[var(--bf-g)] hover:text-white transition-all duration-200 cursor-pointer"
-            >
-              Theo dõi lại
-            </button>
-          ) : (
-            <button
-              onClick={() => setDeactivateOpen(true)}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-redt)] shadow-[inset_0_0_0_1.3px_var(--bf-redt)] hover:bg-[var(--bf-redt)] hover:text-white transition-all duration-200 cursor-pointer"
-            >
-              Bỏ theo dõi
-            </button>
-          )}
         </div>
       </div>
-
-      {/* Deactivated banner */}
-      {isDeactivated && tender && (
-        <div className="rounded-[14px] p-[14px_18px] bg-[var(--bf-redbg)] flex items-start gap-3">
-          <XCircle className="size-5 text-[var(--bf-redt)] shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="text-[14px] font-bold text-[var(--bf-redt)]">Đã bỏ theo dõi</p>
-            {tender.decision_reason && (
-              <p className="text-[13px] font-medium text-[var(--bf-redt)] mt-1 opacity-80">
-                Lý do: {tender.decision_reason}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Deactivate dialog */}
-      {deactivateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDeactivateOpen(false)}>
-          <div className="bg-[var(--bf-card)] rounded-[22px] p-6 w-full max-w-[440px] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-[17px] font-bold mb-1">Bỏ theo dõi gói thầu</h3>
-            <p className="text-[13px] text-[var(--bf-ink2)] font-medium mb-4">
-              Gói thầu sẽ không hiển thị trong danh sách theo dõi. Bạn có thể theo dõi lại bất cứ lúc nào.
-            </p>
-            <textarea
-              value={deactivateReason}
-              onChange={(e) => setDeactivateReason(e.target.value)}
-              placeholder="Nhập lý do bỏ theo dõi..."
-              className="w-full h-24 rounded-[12px] border border-[var(--bf-line)] bg-[var(--bf-soft)] px-4 py-3 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[var(--bf-redt)] resize-none"
-            />
-            <div className="flex justify-end gap-2 mt-4">
-              <button
-                onClick={() => setDeactivateOpen(false)}
-                className="px-4 py-2 rounded-full text-[13px] font-bold text-[var(--bf-ink2)] hover:bg-[var(--bf-soft)] transition-colors cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={() => deactivateReason.trim() && deactivateMutation.mutate(deactivateReason.trim())}
-                disabled={!deactivateReason.trim() || deactivateMutation.isPending}
-                className="px-5 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-redt)] text-white hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                {deactivateMutation.isPending ? "Đang xử lý..." : "Xác nhận bỏ theo dõi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Edit tender info modal */}
       {editOpen && (

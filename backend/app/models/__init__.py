@@ -4,6 +4,7 @@ from app.models.approval import ApprovalDecision, ApprovalGate
 from app.models.audit_log import AuditLog
 from app.models.base import Base, TimestampMixin
 from app.models.capability_event import CapabilityEvent
+from app.models.capability_suggestion import CapabilitySuggestion
 from app.models.capability import (
     Certification,
     Contract,
@@ -16,6 +17,7 @@ from app.models.category import Category
 from app.models.company import Company
 from app.models.data_source import DataSource
 from app.models.document import BidDocument, DocumentVersion, QAIssue
+from app.models.document_extraction import DocumentExtraction
 from app.models.evidence import EvidenceMatch
 from app.models.labor_resource import LaborResource
 from app.models.notification_config import NotificationConfig
@@ -66,4 +68,6 @@ __all__ = [
     "AuditLog",
     "TenderCost",
     "CapabilityEvent",
+    "CapabilitySuggestion",
+    "DocumentExtraction",
 ]

@@ -237,6 +237,7 @@ def _load_capabilities(engine, company_id: str) -> dict:
 @router.post("/{tender_id}/analyze")
 async def analyze_tender(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
+    force_refresh: bool = False,
 ) -> dict:
     from app.core.rate_limiter import check_analysis_rate
     from app.core.exceptions import BadRequestException
@@ -276,6 +277,28 @@ async def analyze_tender(
     if deleted_count:
         logger.info(f"Reset {deleted_count} AI-generated activities for tender {tender_id}")
 
+    # Force refresh: delete extraction cache for this tender's PDFs
+    if force_refresh:
+        from sqlalchemy import text as sa_text2
+        doc_rows = await session.execute(sa_text(
+            "SELECT file_path FROM tender_documents WHERE tender_id = :id AND content_type = 'application/pdf'"
+        ), {"id": tid})
+        file_paths = [r[0] for r in doc_rows.fetchall()]
+        if file_paths:
+            # Compute hashes and delete from cache
+            import hashlib
+            from app.core.storage import minio_client
+            for fp in file_paths:
+                try:
+                    pdf_data = minio_client.download_file(fp)
+                    fh = hashlib.sha256(pdf_data).hexdigest()
+                    await session.execute(sa_text(
+                        "DELETE FROM document_extractions WHERE file_hash = :h"
+                    ), {"h": fh})
+                except Exception:
+                    pass
+            logger.info(f"[force_refresh] Cleared extraction cache for {len(file_paths)} PDFs")
+
     await dal.update(tender_id, status="ANALYZING")
     await session.commit()
 
@@ -283,7 +306,8 @@ async def analyze_tender(
     thread = threading.Thread(target=run_analysis, args=(str(tender_id),), daemon=True)
     thread.start()
 
-    return {"message": "Đang phân tích gói thầu", "tender_id": str(tender_id), "status": "analyzing"}
+    msg = "Đang bóc tách lại PDF" if force_refresh else "Đang phân tích gói thầu"
+    return {"message": msg, "tender_id": str(tender_id), "status": "analyzing"}
 
 
 @router.get("/{tender_id}/analysis")
@@ -307,8 +331,9 @@ async def get_analysis(
 @router.post("/{tender_id}/reevaluate")
 async def reevaluate_tender(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
+    include_passed: bool = False,
 ) -> dict:
-    """Re-evaluate all FAILED/INSUFFICIENT requirements with current evidence, then recalculate win probability."""
+    """Re-evaluate requirements with current evidence. include_passed=true re-evaluates ALL (detect downgrades)."""
     from app.core.exceptions import BadRequestException
 
     dal = TenderDAL(session)
@@ -328,7 +353,7 @@ async def reevaluate_tender(
 
     def _run():
         from app.agents.shared.reevaluate import reevaluate_current_tender
-        reevaluate_current_tender(str(tender_id), company_id, requirement_id=None)
+        reevaluate_current_tender(str(tender_id), company_id, requirement_id=None, include_passed=include_passed)
 
     thread = threading.Thread(target=_run, daemon=True)
     thread.start()
@@ -336,5 +361,49 @@ async def reevaluate_tender(
     return {
         "message": "Đang đánh giá lại gói thầu",
         "tender_id": str(tender_id),
+        "status": "reevaluating",
+    }
+
+
+@router.post("/{tender_id}/reevaluate/{requirement_id}")
+async def reevaluate_requirement(
+    tender_id: uuid.UUID, requirement_id: str, session: DBSession, current_user: CurrentUser,
+) -> dict:
+    """Re-evaluate a single requirement with current evidence."""
+    from app.core.exceptions import BadRequestException
+
+    dal = TenderDAL(session)
+    tender = await dal.get_by_id(tender_id)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+
+    if not tender.ai_analysis_result:
+        raise BadRequestException("Gói thầu chưa được phân tích")
+
+    if current_user.company_id and tender.company_id != current_user.company_id:
+        raise BadRequestException("Bạn không có quyền đánh giá lại gói thầu này")
+
+    company_id = str(tender.company_id) if tender.company_id else None
+    if not company_id:
+        raise BadRequestException("Gói thầu chưa gắn công ty")
+
+    # Verify requirement exists in analysis
+    analysis = tender.ai_analysis_result if isinstance(tender.ai_analysis_result, dict) else {}
+    matching_results = analysis.get("matching", {}).get("matching_results", [])
+    found = any(m.get("requirement_id") == requirement_id for m in matching_results)
+    if not found:
+        raise NotFoundException(f"Tiêu chí {requirement_id} không tồn tại trong kết quả phân tích")
+
+    def _run():
+        from app.agents.shared.reevaluate import reevaluate_current_tender
+        reevaluate_current_tender(str(tender_id), company_id, requirement_id=requirement_id)
+
+    thread = threading.Thread(target=_run, daemon=True)
+    thread.start()
+
+    return {
+        "message": f"Đang đánh giá lại tiêu chí {requirement_id}",
+        "tender_id": str(tender_id),
+        "requirement_id": requirement_id,
         "status": "reevaluating",
     }

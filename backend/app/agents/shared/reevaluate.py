@@ -2,18 +2,23 @@
 Cascade re-evaluation: khi HSNL thay đổi → re-evaluate các tiêu chí
 FAILED/INSUFFICIENT ở tất cả gói thầu đang mở của company.
 
+v2.1: Re-index Qdrant trước khi đánh giá lại, dùng canonical_taxonomy +
+      deterministic_checks + compute_win_probability. Hỗ trợ include_passed.
+
 Chạy trong background thread (sync SQLAlchemy).
 """
 import json
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.agents.shared.capability_indexer import retrieve_evidence
+from app.agents.shared.capability_indexer import index_capabilities, retrieve_evidence
+from app.agents.shared.canonical_taxonomy import classify_requirement, get_allowed_types, is_declaration_only
+from app.agents.shared.deterministic_checks import evaluate_financial_requirement, compute_win_probability
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
 
@@ -27,18 +32,29 @@ def _sync_engine():
     return create_engine(url, echo=False)
 
 
-def reevaluate_current_tender(tender_id: str, company_id: str, requirement_id: str | None) -> dict:
+def reevaluate_current_tender(
+    tender_id: str, company_id: str, requirement_id: str | None,
+    include_passed: bool = False,
+) -> dict:
     """
     Re-evaluate the current tender after activity completion.
-    If requirement_id is provided, only re-evaluate that specific requirement.
-    Otherwise, re-evaluate all FAILED/INSUFFICIENT requirements.
-    Then recalculate win probability.
+
+    Args:
+        requirement_id: If given, re-evaluate only that requirement (any status).
+        include_passed: If True, re-evaluate ALL requirements including PASS
+            (detects downgrade when evidence removed/expired).
 
     Called from background thread.
     """
-    logger.info(f"[reevaluate_current] tender={tender_id[:8]} req={requirement_id}")
+    logger.info(f"[reevaluate_current] tender={tender_id[:8]} req={requirement_id} include_passed={include_passed}")
     engine = _sync_engine()
     try:
+        # Re-index Qdrant from DB before re-evaluation
+        capabilities = _load_capabilities(engine, company_id)
+        if capabilities:
+            index_capabilities(company_id, capabilities)
+            logger.info(f"[reevaluate_current] Re-indexed Qdrant for company={company_id[:8]}")
+
         with Session(engine) as session:
             row = session.execute(text(
                 "SELECT title, ai_analysis_result FROM tenders WHERE id = :id"
@@ -49,7 +65,9 @@ def reevaluate_current_tender(tender_id: str, company_id: str, requirement_id: s
 
         result = _reevaluate_tender(
             engine, tender_id, title, company_id, analysis_json,
+            capabilities=capabilities,
             target_requirement_id=requirement_id,
+            include_passed=include_passed,
         )
         logger.info(
             f"[reevaluate_current] tender={tender_id[:8]}: "
@@ -61,6 +79,39 @@ def reevaluate_current_tender(tender_id: str, company_id: str, requirement_id: s
         return {"error": str(e)}
     finally:
         engine.dispose()
+
+
+def _load_capabilities(engine, company_id: str) -> dict:
+    """Load capabilities from DB for re-indexing."""
+    try:
+        with Session(engine) as session:
+            def q(table: str) -> list[dict]:
+                rows = session.execute(text(f"SELECT * FROM {table} WHERE company_id = :cid"), {"cid": company_id}).fetchall()
+                result = []
+                for row in rows:
+                    d = dict(row._mapping)
+                    for k, v in d.items():
+                        if hasattr(v, 'isoformat'): d[k] = v.isoformat()
+                        elif hasattr(v, 'hex'): d[k] = str(v)
+                    result.append(d)
+                return result
+
+            company_row = session.execute(text("SELECT * FROM companies WHERE id = :cid"), {"cid": company_id}).fetchone()
+            company = {}
+            if company_row:
+                company = dict(company_row._mapping)
+                for k, v in company.items():
+                    if hasattr(v, 'isoformat'): company[k] = v.isoformat()
+                    elif hasattr(v, 'hex'): company[k] = str(v)
+
+            return {
+                "company": company, "contracts": q("contracts"), "personnel": q("personnel"),
+                "financials": q("financials"), "certifications": q("certifications"),
+                "partners": q("partners"), "equipment": q("equipment"),
+            }
+    except Exception as e:
+        logger.warning(f"[_load_capabilities] Failed: {e}")
+        return {}
 
 
 def run_cascade_reevaluation(company_id: str, event_id: str, source_tender_id: str | None = None) -> dict:
@@ -129,14 +180,18 @@ def run_cascade_reevaluation(company_id: str, event_id: str, source_tender_id: s
 
 def _reevaluate_tender(
     engine, tender_id: str, tender_title: str, company_id: str, analysis_json,
+    capabilities: dict | None = None,
     target_requirement_id: str | None = None,
+    include_passed: bool = False,
 ) -> dict:
     """Re-evaluate requirements for one tender.
 
-    If target_requirement_id is given, re-evaluate only that requirement (regardless of status).
-    Otherwise, re-evaluate all FAILED/INSUFFICIENT requirements.
+    Args:
+        target_requirement_id: Re-evaluate only this requirement (any status).
+        include_passed: Re-evaluate ALL including PASS (detect downgrades).
+        capabilities: Pre-loaded capabilities dict (for financial checks).
     """
-    detail = {"tender_id": tender_id, "title": tender_title, "reevaluated": 0, "upgraded": 0, "changes": []}
+    detail = {"tender_id": tender_id, "title": tender_title, "reevaluated": 0, "upgraded": 0, "downgraded": 0, "changes": []}
 
     try:
         analysis = json.loads(analysis_json) if isinstance(analysis_json, str) else analysis_json
@@ -145,18 +200,22 @@ def _reevaluate_tender(
 
     matching = analysis.get("matching", {})
     matching_results = matching.get("matching_results", [])
+    requirements = analysis.get("requirements", [])
     if not matching_results:
         return detail
+
+    financials = (capabilities or {}).get("financials", [])
+    today_iso = date.today().isoformat()
 
     # Filter requirements to re-evaluate
     to_reevaluate = []
     for i, m in enumerate(matching_results):
         if target_requirement_id:
-            # Targeted: re-evaluate this specific requirement (any status)
             if m.get("requirement_id") == target_requirement_id:
                 to_reevaluate.append((i, m))
+        elif include_passed:
+            to_reevaluate.append((i, m))
         else:
-            # Cascade: only re-evaluate FAILED or INSUFFICIENT
             conclusion = m.get("conclusion", "")
             if conclusion_is_fail(conclusion) or (
                 not conclusion_is_pass(conclusion) and not conclusion_is_fail(conclusion)
@@ -177,18 +236,49 @@ def _reevaluate_tender(
         detail["reevaluated"] += 1
         old_conclusion = req.get("conclusion", "")
 
-        # Retrieve fresh evidence from updated Qdrant
-        evidence = retrieve_evidence(company_id, req_text, top_k=5)
+        # ── Classify with taxonomy ──
+        canonical_key = req.get("canonical_key") or classify_requirement(req)
+        allowed_types = get_allowed_types(canonical_key)
+
+        # ── Skip declaration-only ──
+        if is_declaration_only(canonical_key):
+            continue
+
+        # ── Try deterministic financial check first ──
+        fin_result = evaluate_financial_requirement(req, financials, canonical_key)
+        if fin_result is not None:
+            new_conclusion = fin_result["conclusion"]
+            matching_results[idx].update({
+                "conclusion": new_conclusion,
+                "reasoning": fin_result["reasoning"],
+                "evidence_used": fin_result["evidence_used"],
+                "gap": None if conclusion_is_pass(new_conclusion) else fin_result.get("reasoning"),
+                "reevaluated_at": datetime.now(timezone.utc).isoformat(),
+                "previous_conclusion": old_conclusion,
+                "canonical_key": canonical_key,
+            })
+            changed = True
+            _track_change(detail, req, old_conclusion, new_conclusion, fin_result.get("reasoning", ""))
+            continue
+
+        # ── Hybrid retrieval → LLM evaluate ──
+        evidence = retrieve_evidence(
+            company_id, req_text, top_k=5,
+            allowed_types=allowed_types if allowed_types else None,
+            canonical_key=canonical_key,
+        )
         evidence_text = "\n".join([
             f"- [{e['evidence_type']}] {e['source_name']}: {e['text']}"
-            for e in evidence[:3]
+            for e in evidence
         ])
 
         prompt = (
+            f'HÔM NAY LÀ: {today_iso}\n\n'
             f'Đánh giá DN có đáp ứng tiêu chí HSMT không. Trả JSON thuần:\n'
             f'{{"requirement_id":"{req.get("requirement_id", "")}","conclusion":"Đạt|Không đạt|Chưa đủ căn cứ",'
             f'"evidence_used":["tên"],"reasoning":"giải thích","gap":null}}\n\n'
-            f'TIÊU CHÍ: {req_text}\nLOẠI: {req.get("type", "bắt buộc")}\n\n'
+            f'TIÊU CHÍ: {req_text}\nLOẠI: {req.get("type", "bắt buộc")}\n'
+            f'PHÂN LOẠI: {canonical_key}\n\n'
             f'BẰNG CHỨNG (MỚI CẬP NHẬT):\n{evidence_text}'
         )
 
@@ -196,30 +286,21 @@ def _reevaluate_tender(
             result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500, step="reevaluate")
             new_conclusion = result.get("conclusion", "")
 
-            # Always update the matching result with fresh evaluation
-            matching_results[idx]["conclusion"] = new_conclusion
-            matching_results[idx]["reasoning"] = result.get("reasoning", "")
-            matching_results[idx]["evidence_used"] = result.get("evidence_used", [])
-            matching_results[idx]["gap"] = result.get("gap") if not conclusion_is_pass(new_conclusion) else None
-            matching_results[idx]["reevaluated_at"] = datetime.now(timezone.utc).isoformat()
-            matching_results[idx]["previous_conclusion"] = old_conclusion
+            matching_results[idx].update({
+                "conclusion": new_conclusion,
+                "reasoning": result.get("reasoning", ""),
+                "evidence_used": result.get("evidence_used", []),
+                "gap": result.get("gap") if not conclusion_is_pass(new_conclusion) else None,
+                "reevaluated_at": datetime.now(timezone.utc).isoformat(),
+                "previous_conclusion": old_conclusion,
+                "canonical_key": canonical_key,
+            })
             changed = True
-
-            # Track upgrades (was fail/insufficient → now pass)
-            if conclusion_is_pass(new_conclusion) and not conclusion_is_pass(old_conclusion):
-                detail["upgraded"] += 1
-                detail["changes"].append({
-                    "requirement_id": req.get("requirement_id"),
-                    "raw_text": req_text[:100],
-                    "old_conclusion": old_conclusion,
-                    "new_conclusion": new_conclusion,
-                    "new_reasoning": result.get("reasoning", ""),
-                })
+            _track_change(detail, req, old_conclusion, new_conclusion, result.get("reasoning", ""))
 
         except Exception as e:
             logger.warning(f"[reevaluate] LLM error for req {req.get('requirement_id')}: {e}")
 
-    # If anything changed, update the tender's analysis and win_probability
     if changed:
         # Recount
         passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
@@ -234,47 +315,11 @@ def _reevaluate_tender(
         }
         analysis["matching"]["last_reevaluated_at"] = datetime.now(timezone.utc).isoformat()
 
-        # Recalculate win probability — with full context
-        try:
-            # Build detailed per-requirement status for LLM
-            req_lines = []
-            for m in matching_results:
-                rid = m.get("requirement_id", "?")
-                conclusion = m.get("conclusion", "?")
-                rtext = (m.get("raw_text") or "")[:80]
-                upgraded = ""
-                if m.get("previous_conclusion"):
-                    upgraded = f" [MỚI CẬP NHẬT: trước={m['previous_conclusion']}]"
-                req_lines.append(f"- {rid}: {conclusion}{upgraded} — {rtext}")
-            req_summary = "\n".join(req_lines)
+        # Deterministic win probability
+        win_result = compute_win_probability(matching_results, requirements)
+        analysis["win_probability"] = win_result
 
-            # Remaining gaps (only from requirements that are still NOT passed)
-            remaining_gaps = [
-                m.get("gap", "") for m in matching_results
-                if m.get("gap") and not conclusion_is_pass(m.get("conclusion", ""))
-            ]
-
-            win_result = call_llm_json(step="calculate_win", 
-                prompt=(
-                    f'Đánh giá khả năng trúng thầu dựa trên kết quả đối chiếu MỚI NHẤT. Trả JSON thuần:\n'
-                    f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'
-                    f'"strengths":["..."],"weaknesses":["..."],"reasoning":"..."}}\n\n'
-                    f'GÓI THẦU: {tender_title}\n\n'
-                    f'TỔNG QUAN: Đạt={passed}/{total}, Không đạt={failed}, '
-                    f'Chưa đủ căn cứ={total - passed - failed}, Gaps còn lại={len(remaining_gaps)}\n\n'
-                    f'CHI TIẾT TỪNG TIÊU CHÍ:\n{req_summary}\n\n'
-                    f'LƯU Ý: Các tiêu chí đánh dấu [MỚI CẬP NHẬT] là DN vừa bổ sung bằng chứng thành công. '
-                    f'Hãy cân nhắc tiến bộ này khi đánh giá khả năng trúng thầu.\n\n'
-                    f'GAPS CÒN LẠI: {json.dumps(remaining_gaps, ensure_ascii=False) if remaining_gaps else "Không còn gap"}'
-                ),
-                model="V Flash", temperature=0, max_tokens=1000,
-            )
-            analysis["win_probability"] = win_result
-        except Exception as e:
-            logger.warning(f"[reevaluate] Win probability recalc failed: {e}")
-            win_result = analysis.get("win_probability", {})
-
-        # Save updated analysis to DB
+        # Save
         with Session(engine) as session:
             session.execute(text(
                 "UPDATE tenders SET ai_analysis_result = :a, "
@@ -282,17 +327,39 @@ def _reevaluate_tender(
                 "WHERE id = :tid"
             ), {
                 "a": json.dumps(analysis, ensure_ascii=False),
-                "wp": win_result.get("win_probability") if isinstance(win_result, dict) else None,
+                "wp": win_result.get("win_probability"),
                 "tid": tender_id,
             })
             session.commit()
 
-        # Sync activities: mark upgraded requirements' activities as SKIPPED
         _sync_activities_after_reevaluation(engine, tender_id, detail.get("changes", []))
-
-        logger.info(f"[reevaluate] Updated tender {tender_id[:8]}: {detail['upgraded']} requirements upgraded")
+        logger.info(f"[reevaluate] Updated tender {tender_id[:8]}: {detail['upgraded']} upgraded, {detail['downgraded']} downgraded")
 
     return detail
+
+
+def _track_change(detail: dict, req: dict, old_conclusion: str, new_conclusion: str, reasoning: str):
+    """Track upgrade/downgrade changes."""
+    if conclusion_is_pass(new_conclusion) and not conclusion_is_pass(old_conclusion):
+        detail["upgraded"] += 1
+        detail["changes"].append({
+            "requirement_id": req.get("requirement_id"),
+            "raw_text": req.get("raw_text", "")[:100],
+            "old_conclusion": old_conclusion,
+            "new_conclusion": new_conclusion,
+            "new_reasoning": reasoning,
+            "direction": "upgrade",
+        })
+    elif not conclusion_is_pass(new_conclusion) and conclusion_is_pass(old_conclusion):
+        detail["downgraded"] += 1
+        detail["changes"].append({
+            "requirement_id": req.get("requirement_id"),
+            "raw_text": req.get("raw_text", "")[:100],
+            "old_conclusion": old_conclusion,
+            "new_conclusion": new_conclusion,
+            "new_reasoning": reasoning,
+            "direction": "downgrade",
+        })
 
 
 def _sync_activities_after_reevaluation(engine, tender_id: str, changes: list[dict]):
