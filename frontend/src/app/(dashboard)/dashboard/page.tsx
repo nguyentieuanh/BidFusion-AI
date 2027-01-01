@@ -3,7 +3,6 @@
 import { useQuery, useQueries } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import apiClient from "@/lib/api-client";
-import { Plus } from "lucide-react";
 import Link from "next/link";
 import { HoursCard } from "@/components/charts";
 import { SHOW_BID_PLANNING, SHOW_BID_RESULTS } from "@/lib/features";
@@ -114,13 +113,6 @@ export default function DashboardPage() {
             Trang này tổng hợp tình hình các gói thầu.
           </p>
         </div>
-        <Link
-          href="/tenders"
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200"
-        >
-          <Plus className="size-[16px]" />
-          Thêm gói thầu
-        </Link>
       </div>
 
       {/* Các bước sử dụng */}
