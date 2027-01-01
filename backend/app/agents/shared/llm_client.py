@@ -244,17 +244,55 @@ def call_llm_json(
             lines = lines[:-1]
         text = "\n".join(lines).strip()
 
-    # Try to find JSON in the text if direct parse fails
+    # Try to parse JSON with progressive repair
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        start_obj = text.find("{")
-        start_arr = text.find("[")
-        if start_obj == -1 and start_arr == -1:
-            raise
-        start = min(s for s in [start_obj, start_arr] if s >= 0)
-        end_char = "}" if text[start] == "{" else "]"
-        end = text.rfind(end_char)
-        if end <= start:
-            raise
-        return json.loads(text[start:end + 1])
+        pass
+
+    # Extract JSON substring
+    start_obj = text.find("{")
+    start_arr = text.find("[")
+    if start_obj == -1 and start_arr == -1:
+        raise json.JSONDecodeError("No JSON found", text, 0)
+    start = min(s for s in [start_obj, start_arr] if s >= 0)
+    end_char = "}" if text[start] == "{" else "]"
+    end = text.rfind(end_char)
+    if end <= start:
+        raise json.JSONDecodeError("No closing bracket", text, start)
+
+    json_str = text[start:end + 1]
+    try:
+        return json.loads(json_str)
+    except json.JSONDecodeError:
+        pass
+
+    # Repair: fix common LLM JSON issues
+    repaired = _repair_json(json_str)
+    try:
+        return json.loads(repaired)
+    except json.JSONDecodeError as e:
+        logger.warning(f"[llm_client] JSON repair failed: {e}. Raw: {json_str[:200]}...")
+        raise
+
+
+def _repair_json(text: str) -> str:
+    """Attempt to fix common malformed JSON from LLM output."""
+    import re
+    s = text
+    # Fix trailing commas before } or ]
+    s = re.sub(r',\s*([}\]])', r'\1', s)
+    # Fix unescaped newlines inside strings
+    s = re.sub(r'(?<=": ")(.*?)(?=")', lambda m: m.group(0).replace('\n', '\\n'), s, flags=re.DOTALL)
+    # Fix truncated JSON — try to close open brackets
+    open_braces = s.count('{') - s.count('}')
+    open_brackets = s.count('[') - s.count(']')
+    if open_braces > 0 or open_brackets > 0:
+        # Truncate to last complete item
+        last_complete = max(s.rfind('},'), s.rfind('}]'), s.rfind('"]'))
+        if last_complete > 0:
+            s = s[:last_complete + 1]
+            # Close remaining brackets
+            s += ']' * (s.count('[') - s.count(']'))
+            s += '}' * (s.count('{') - s.count('}'))
+    return s

@@ -88,8 +88,8 @@ def extract_toc(markdown_path: str, output_dir: str | None = None) -> dict:
     # Always use Gemini for TOC (need accuracy + large context)
     prompt = TOC_EXTRACTION_PROMPT + toc_input
     toc_data = call_llm_json(
+        step="extract_toc",
         prompt=prompt,
-        model="V Flash",
         temperature=0,
         max_tokens=4000,
         provider="gemini",  # Force Gemini, not SmartBot
