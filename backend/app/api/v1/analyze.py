@@ -277,27 +277,24 @@ async def analyze_tender(
     if deleted_count:
         logger.info(f"Reset {deleted_count} AI-generated activities for tender {tender_id}")
 
-    # Force refresh: delete extraction cache for this tender's PDFs
-    if force_refresh:
-        from sqlalchemy import text as sa_text2
-        doc_rows = await session.execute(sa_text(
-            "SELECT file_path FROM tender_documents WHERE tender_id = :id AND content_type = 'application/pdf'"
-        ), {"id": tid})
-        file_paths = [r[0] for r in doc_rows.fetchall()]
-        if file_paths:
-            # Compute hashes and delete from cache
-            import hashlib
-            from app.core.storage import minio_client
-            for fp in file_paths:
-                try:
-                    pdf_data = minio_client.download_file(fp)
-                    fh = hashlib.sha256(pdf_data).hexdigest()
-                    await session.execute(sa_text(
-                        "DELETE FROM document_extractions WHERE file_hash = :h"
-                    ), {"h": fh})
-                except Exception:
-                    pass
-            logger.info(f"[force_refresh] Cleared extraction cache for {len(file_paths)} PDFs")
+    # Always clear extraction cache — ensure fresh analysis
+    doc_rows = await session.execute(sa_text(
+        "SELECT file_path FROM tender_documents WHERE tender_id = :id AND content_type = 'application/pdf'"
+    ), {"id": tid})
+    file_paths = [r[0] for r in doc_rows.fetchall()]
+    if file_paths:
+        import hashlib
+        from app.core.storage import minio_client
+        for fp in file_paths:
+            try:
+                pdf_data = minio_client.download_file(fp)
+                fh = hashlib.sha256(pdf_data).hexdigest()
+                await session.execute(sa_text(
+                    "DELETE FROM document_extractions WHERE file_hash = :h"
+                ), {"h": fh})
+            except Exception:
+                pass
+        logger.info(f"[analyze] Cleared extraction cache for {len(file_paths)} PDFs")
 
     await dal.update(tender_id, status="ANALYZING")
     await session.commit()

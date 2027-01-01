@@ -20,7 +20,7 @@ from app.agents.shared.canonical_taxonomy import (
     classify_requirement, get_allowed_types, is_declaration_only, is_evaluation_only,
 )
 from app.agents.shared.deterministic_checks import (
-    evaluate_financial_requirement, detect_external_attachment, compute_win_probability,
+    evaluate_financial_requirement, detect_external_attachment,
 )
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
@@ -59,7 +59,10 @@ def node_index_capabilities(state: VerifyState) -> dict:
 
 
 def node_match_evidence(state: VerifyState) -> dict:
-    """For each requirement: classify → deterministic check OR (Qdrant retrieve → LLM evaluate)."""
+    """For each requirement: classify → deterministic check OR (Qdrant retrieve → LLM evaluate).
+
+    Embedding calls use retry with backoff (handled in rag_indexer._embed_texts).
+    """
     requirements = state.get("requirements", [])
     company_id = state["company_id"]
     capabilities = state.get("capabilities", {})
@@ -171,16 +174,43 @@ def node_match_evidence(state: VerifyState) -> dict:
 
 
 def node_calculate_win(state: VerifyState) -> dict:
-    """Deterministic win probability — transparent formula, no LLM."""
+    """LLM estimates win probability with full context."""
+    import json
+    summary = state.get("matching_summary", {})
     logger.info("[verify/calculate_win]")
     t0 = time.time()
 
-    matching_results = state.get("matching_results", [])
-    requirements = state.get("requirements", [])
+    try:
+        matching_results = state.get("matching_results", [])
+        req_lines = []
+        for m in matching_results:
+            rid = m.get("requirement_id", "?")
+            conclusion = m.get("conclusion", "?")
+            rtext = (m.get("raw_text") or "")[:80]
+            req_lines.append(f"- {rid}: {conclusion} — {rtext}")
+        req_summary = "\n".join(req_lines)
 
-    win_result = compute_win_probability(matching_results, requirements)
+        gaps = [m for m in matching_results if m.get("gap")]
 
-    logger.info(f"[verify/calculate_win] win={win_result.get('win_probability')} (deterministic)")
+        win_result = call_llm_json(step="calculate_win",
+            prompt=(
+                f'Đánh giá khả năng trúng thầu. Trả JSON thuần:\n'
+                f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'
+                f'"strengths":["..."],"weaknesses":["..."],"reasoning":"..."}}\n\n'
+                f'GÓI THẦU: {state.get("tender_title") or ""} — '
+                f'{state.get("estimated_value") or 0:,} VND — {state.get("procuring_entity") or ""}\n\n'
+                f'TỔNG QUAN: Đạt={summary.get("passed",0)}/{summary.get("total",0)}, '
+                f'Không đạt={summary.get("failed",0)}, Chưa đủ căn cứ={summary.get("insufficient",0)}, '
+                f'Gaps={summary.get("gaps",0)}\n\n'
+                f'CHI TIẾT TỪNG TIÊU CHÍ:\n{req_summary}\n\n'
+                f'GAPS: {json.dumps([g.get("gap","") for g in gaps], ensure_ascii=False)}'
+            ),
+            temperature=0,
+        )
+    except Exception as e:
+        win_result = {"win_probability": None, "reasoning": str(e)}
+
+    logger.info(f"[verify/calculate_win] win={win_result.get('win_probability')}")
     return {
         "win_probability": win_result,
         "node_timings": {**state.get("node_timings", {}), "calculate_win": round(time.time() - t0, 1)},

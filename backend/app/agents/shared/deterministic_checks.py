@@ -232,16 +232,25 @@ def compute_win_probability(
         if req.get("type") == "bắt buộc":
             mandatory_failures.append(mr.get("requirement_id", "?"))
 
-    # Strengths / weaknesses
+    # Strengths / weaknesses — use first line of raw_text as label
     strengths = []
     weaknesses = []
     for mr in matching_results:
         req = req_map.get(mr.get("requirement_id"), {})
-        label = req.get("raw_text", "")[:60]
+        raw = (req.get("raw_text") or mr.get("raw_text") or "").strip()
+        # First line or first sentence as label
+        label = raw.split("\n")[0][:120]
+        rid = mr.get("requirement_id", "")
+
         if mr.get("conclusion") == "Đạt":
-            strengths.append(label)
+            strengths.append(f"{rid}: {label}")
         elif mr.get("conclusion") == "Không đạt":
-            weaknesses.append(f"{label} — {mr.get('gap', '')}"[:80])
+            gap = mr.get("gap", "") or ""
+            weaknesses.append(f"{rid}: {label} → {gap}"[:150])
+        else:
+            # "Chưa đủ căn cứ" — cũng là điểm yếu cần bổ sung
+            gap = mr.get("gap", "") or "Cần bổ sung hồ sơ"
+            weaknesses.append(f"{rid}: {label} → {gap}"[:150])
 
     # Calculate
     if mandatory_failures:
@@ -265,6 +274,6 @@ def compute_win_probability(
         "confidence_level": "low",
         "basis": "scoring_model_no_history",
         "reasoning": reasoning,
-        "strengths": strengths[:5],
-        "weaknesses": weaknesses[:5],
+        "strengths": strengths[:10],
+        "weaknesses": weaknesses[:10],
     }

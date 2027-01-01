@@ -39,7 +39,7 @@ COLLECTION_PREFIX = "tender_"
 # ============================================================
 
 def _embed_texts(texts: list[str], node: str = "") -> list[list[float]]:
-    """Call Gemini embedding API. Returns list of vectors."""
+    """Call Gemini embedding API with retry. Returns list of vectors."""
     if not texts:
         return []
 
@@ -54,16 +54,26 @@ def _embed_texts(texts: list[str], node: str = "") -> list[list[float]]:
 
     # Gemini embed_content supports batch — max ~100 per call
     BATCH = 100
+    MAX_RETRIES = 3
     for i in range(0, len(texts), BATCH):
         batch = texts[i:i + BATCH]
-        result = client.models.embed_content(
-            model=EMBED_MODEL,
-            contents=batch,
-        )
-        for emb in result.embeddings:
-            all_vectors.append(emb.values)
-        # Estimate tokens (~2.5 chars per token for Vietnamese)
-        total_tokens += sum(len(t) for t in batch) // 3
+        for attempt in range(MAX_RETRIES):
+            try:
+                result = client.models.embed_content(
+                    model=EMBED_MODEL,
+                    contents=batch,
+                )
+                for emb in result.embeddings:
+                    all_vectors.append(emb.values)
+                total_tokens += sum(len(t) for t in batch) // 3
+                break
+            except Exception as e:
+                if attempt < MAX_RETRIES - 1:
+                    wait = 2 ** (attempt + 1)  # 2s, 4s
+                    logger.warning(f"[embed] Retry {attempt+1}/{MAX_RETRIES} after {wait}s: {e}")
+                    time.sleep(wait)
+                else:
+                    raise
 
     duration = time.time() - t0
     tracker.log_embedding(EMBED_MODEL, total_tokens, EMBED_DIM, len(texts), duration, node)

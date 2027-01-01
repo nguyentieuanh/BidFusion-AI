@@ -26,10 +26,10 @@ OVERLAP_PAGES = 2
 CRITERIA_PROMPT = """Bạn là AI trích xuất tiêu chí đánh giá từ hồ sơ mời thầu (HSMT) Việt Nam.
 
 ## NHIỆM VỤ
-Đọc HSMT, trích xuất TẤT CẢ tiêu chí đánh giá nhà thầu (tính hợp lệ, năng lực, tài chính, kỹ thuật). Xuất JSON array.
+Trích xuất các tiêu chí CỤ THỂ mà nhà thầu phải đáp ứng. Xuất JSON array.
 
 ## CÁCH XÁC ĐỊNH 1 TIÊU CHÍ
-Mỗi tiêu chí phải tự đọc hiểu được mà không cần tiêu chí khác.
+Mỗi tiêu chí phải là YÊU CẦU CỤ THỂ mà nhà thầu phải chứng minh/đáp ứng.
 
 Nguyên tắc: lấy mục CẤP CHA làm 1 tiêu chí, giữ đầy đủ nội dung cấp con bên trong.
 
@@ -37,14 +37,22 @@ Ví dụ bảng chấm điểm có:
   4.1 Chủ nhiệm lập dự án (15đ)
     4.1.1 Bằng cấp (3đ)
     4.1.2 Kinh nghiệm tư vấn giá điện (4đ)
-    4.1.3 Kinh nghiệm làm việc nước ngoài (3đ)
 → Viết thành 1 tiêu chí "4.1 Chủ nhiệm lập dự án" kèm đầy đủ bằng cấp, kinh nghiệm, thang điểm.
 
 Sai: gộp cả 5 vị trí nhân sự vào 1 tiêu chí (quá to).
 Sai: tách "Bằng cấp – 3 điểm" đứng riêng (vô nghĩa khi không biết của ai).
 
+## KHÔNG PHẢI TIÊU CHÍ — BỎ QUA:
+- Đoạn MÔ TẢ PHƯƠNG PHÁP đánh giá (ví dụ: "Phương pháp đánh giá: Đạt/Không đạt. Việc xây dựng tiêu chuẩn...")
+- Đoạn MÔ TẢ QUY TRÌNH (ví dụ: "E-HSDT được đánh giá qua 4 bước...")
+- Đoạn DẪN CHIẾU file đính kèm không có nội dung cụ thể (ví dụ: "Chi tiết tại Tệp tin đính kèm: MỤC 3.pdf")
+- Phương pháp tính giá (giá thấp nhất, giá đánh giá...)
+- Đoạn hướng dẫn, ví dụ minh họa, chú thích
+
 ## raw_text
-Viết thành đoạn văn mô tả đầy đủ, giữ nguyên mọi con số, ngưỡng, điều kiện, ngoại lệ từ HSMT. Không tóm tắt, không bỏ chi tiết.
+Viết đoạn văn ngắn gọn nhưng đầy đủ yêu cầu: giữ nguyên con số, ngưỡng, điều kiện cốt lõi. Không copy toàn bộ hướng dẫn dài. Tối đa ~200 từ mỗi tiêu chí.
+
+Nếu tiêu chí dẫn chiếu file đính kèm (ví dụ "MỤC 3.pdf"), ghi rõ trong raw_text: "Chi tiết theo [tên file]".
 
 ## PHÂN LOẠI
 - group: "Tư cách" | "Năng lực" | "Tài chính" | "Kỹ thuật"
@@ -67,8 +75,6 @@ JSON array, mỗi phần tử:
 {"id":"TC-001","raw_text":"...","group":"...","type":"...",
  "max_score":null,"parsed_params":{...},
  "source_page":null,"source_section":"..."}
-
-Trích xuất đầy đủ, không bỏ sót.
 """
 
 DOCUMENTS_PROMPT = """Bạn là AI chuyên phân tích hồ sơ mời thầu (HSMT) Việt Nam.
@@ -217,6 +223,9 @@ def extract_requirements(
     technical = result.get("technical_specs", [])
     commercial = result.get("commercial_terms", {})
 
+    # Post-process: classify + filter criteria
+    criteria = _postprocess_criteria(criteria)
+
     # Re-index criteria IDs
     for i, req in enumerate(criteria):
         req["id"] = f"TC-{i + 1:03d}"
@@ -259,7 +268,11 @@ def get_full_extraction(markdown_path: str, output_dir: str) -> dict:
 # ─── Strategy 1: Extract by TOC sections ─────────────────
 
 def _extract_by_sections(full_text: str, toc_data: dict, filename: str) -> dict:
-    """Use TOC to target specific sections for extraction."""
+    """Use TOC to target specific sections for extraction.
+
+    Optimization: extract criteria FIRST (blocking for Stage 2),
+    then documents/technical/commercial lazily (only for UI display).
+    """
     sections = toc_data.get("cau_truc", [])
 
     criteria: list[dict] = []
@@ -270,8 +283,32 @@ def _extract_by_sections(full_text: str, toc_data: dict, filename: str) -> dict:
     # Map section names to extraction types
     section_mapping = _classify_sections(sections)
 
-    for section_type, section_list in section_mapping.items():
-        for section in section_list:
+    # ── Phase 1: Extract CRITERIA only (needed for Stage 2 matching) ──
+    for section in section_mapping.get("criteria", []):
+        start = section.get("trang_bat_dau", 1)
+        end = section.get("trang_ket_thuc", start + 20)
+        section_text = _extract_page_range(full_text, start, end)
+
+        if not section_text or len(section_text) < 100:
+            continue
+
+        logger.info(f"[extract] Section '{section.get('ten', '')}' "
+                    f"(p.{start}-{end}, {len(section_text):,} chars) → criteria")
+
+        result = _call_extract(CRITERIA_PROMPT, section_text)
+        if isinstance(result, list):
+            criteria.extend(result)
+
+    # If no criteria found from sections, fallback to full scan
+    if not criteria:
+        logger.warning("[extract] No criteria from sections, falling back to full scan")
+        fallback = _extract_full_scan(full_text)
+        criteria = fallback.get("criteria", [])
+
+    # ── Phase 2: Extract documents/technical/commercial (non-blocking) ──
+    # Only extract BDL for documents (small, high-value) + skip template chapters
+    for section_type in ("documents", "technical", "commercial"):
+        for section in section_mapping.get(section_type, []):
             start = section.get("trang_bat_dau", 1)
             end = section.get("trang_ket_thuc", start + 20)
             section_text = _extract_page_range(full_text, start, end)
@@ -279,15 +316,21 @@ def _extract_by_sections(full_text: str, toc_data: dict, filename: str) -> dict:
             if not section_text or len(section_text) < 100:
                 continue
 
+            # Skip large template chapters (Chương I, IV, VI) — mostly boilerplate
+            section_name = section.get("ten", "").lower()
+            is_template = any(kw in section_name for kw in (
+                "chỉ dẫn nhà thầu", "biểu mẫu mời thầu", "biểu mẫu dự thầu",
+                "điều kiện chung",
+            ))
+            if is_template and len(section_text) > 50000:
+                logger.info(f"[extract] SKIP template '{section.get('ten', '')}' "
+                            f"({len(section_text):,} chars) — boilerplate")
+                continue
+
             logger.info(f"[extract] Section '{section.get('ten', '')}' "
                         f"(p.{start}-{end}, {len(section_text):,} chars) → {section_type}")
 
-            if section_type == "criteria":
-                result = _call_extract(CRITERIA_PROMPT, section_text)
-                if isinstance(result, list):
-                    criteria.extend(result)
-
-            elif section_type == "documents":
+            if section_type == "documents":
                 result = _call_extract(DOCUMENTS_PROMPT, section_text)
                 if isinstance(result, list):
                     documents.extend(result)
@@ -301,14 +344,6 @@ def _extract_by_sections(full_text: str, toc_data: dict, filename: str) -> dict:
                 result = _call_extract(COMMERCIAL_PROMPT, section_text)
                 if isinstance(result, dict):
                     commercial = result
-
-    # If no criteria found from sections, fallback to full scan
-    if not criteria:
-        logger.warning("[extract] No criteria from sections, falling back to full scan")
-        fallback = _extract_full_scan(full_text)
-        criteria = fallback.get("criteria", [])
-        if not documents:
-            documents = fallback.get("documents_required", [])
 
     return {
         "criteria": _deduplicate(criteria, "raw_text"),
@@ -528,3 +563,40 @@ def _deduplicate(items: list[dict], key: str) -> list[dict]:
             seen.add(val)
             result.append(item)
     return result
+
+
+def _postprocess_criteria(criteria: list[dict]) -> list[dict]:
+    """Post-process extracted criteria: classify, filter boilerplate, tag attachments.
+
+    - Remove evaluation_only criteria (phương pháp đánh giá, không phải tiêu chí thật)
+    - Tag criteria that reference external attachments
+    - Add canonical_key to each criterion
+    """
+    from app.agents.shared.canonical_taxonomy import classify_requirement, is_evaluation_only
+    from app.agents.shared.deterministic_checks import detect_external_attachment
+
+    filtered = []
+    for req in criteria:
+        raw = req.get("raw_text", "")
+        canonical_key = classify_requirement(req)
+        req["canonical_key"] = canonical_key
+
+        # Skip evaluation-only (mô tả phương pháp, không phải tiêu chí)
+        if is_evaluation_only(canonical_key):
+            logger.info(f"[postprocess] SKIP evaluation_only: {raw[:60]}...")
+            continue
+
+        # Tag external attachment references
+        att = detect_external_attachment(raw)
+        if att["needs_attachment_parse"]:
+            req["needs_attachment_parse"] = True
+            req["attachment_hint"] = att["attachment_hint"]
+            logger.info(f"[postprocess] Attachment detected: {att['attachment_hint']} in {raw[:60]}...")
+
+        filtered.append(req)
+
+    if len(filtered) < len(criteria):
+        logger.info(f"[postprocess] Filtered {len(criteria)} → {len(filtered)} criteria "
+                    f"(removed {len(criteria) - len(filtered)} evaluation_only)")
+
+    return filtered

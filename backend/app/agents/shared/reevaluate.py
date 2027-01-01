@@ -315,8 +315,40 @@ def _reevaluate_tender(
         }
         analysis["matching"]["last_reevaluated_at"] = datetime.now(timezone.utc).isoformat()
 
-        # Deterministic win probability
-        win_result = compute_win_probability(matching_results, requirements)
+        # LLM win probability (SmartBot via step config)
+        try:
+            req_lines = []
+            for m in matching_results:
+                rid = m.get("requirement_id", "?")
+                conclusion = m.get("conclusion", "?")
+                rtext = (m.get("raw_text") or "")[:80]
+                upgraded = ""
+                if m.get("previous_conclusion"):
+                    upgraded = f" [MỚI CẬP NHẬT: trước={m['previous_conclusion']}]"
+                req_lines.append(f"- {rid}: {conclusion}{upgraded} — {rtext}")
+
+            remaining_gaps = [
+                m.get("gap", "") for m in matching_results
+                if m.get("gap") and not conclusion_is_pass(m.get("conclusion", ""))
+            ]
+
+            win_result = call_llm_json(step="calculate_win",
+                prompt=(
+                    f'Đánh giá khả năng trúng thầu dựa trên kết quả đối chiếu MỚI NHẤT. Trả JSON thuần:\n'
+                    f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'
+                    f'"strengths":["..."],"weaknesses":["..."],"reasoning":"..."}}\n\n'
+                    f'GÓI THẦU: {tender_title}\n\n'
+                    f'TỔNG QUAN: Đạt={passed}/{total}, Không đạt={failed}, '
+                    f'Chưa đủ căn cứ={total - passed - failed}, Gaps={len(remaining_gaps)}\n\n'
+                    f'CHI TIẾT TỪNG TIÊU CHÍ:\n' + "\n".join(req_lines) + '\n\n'
+                    f'GAPS CÒN LẠI: {json.dumps(remaining_gaps, ensure_ascii=False) if remaining_gaps else "Không còn gap"}'
+                ),
+                temperature=0,
+            )
+        except Exception as e:
+            logger.warning(f"[reevaluate] Win probability LLM failed, using deterministic: {e}")
+            win_result = compute_win_probability(matching_results, requirements)
+
         analysis["win_probability"] = win_result
 
         # Save

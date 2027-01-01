@@ -1,28 +1,39 @@
 services:
-  # PostgreSQL: using local installation (port 5432)
-  # Create DB manually: CREATE DATABASE bidfusion OWNER bidfusion;
+  # ── Infrastructure ──
+  postgres:
+    image: postgres:16-alpine
+    container_name: bidfusion-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bidfusion
+      POSTGRES_USER: bidfusion
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bidfusion_pg_2024}
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./docker-data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bidfusion"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   qdrant:
     image: qdrant/qdrant:latest
     container_name: bidfusion-qdrant
     restart: unless-stopped
     ports:
-      - "${QDRANT_PORT:-6333}:6333"
-      - "${QDRANT_GRPC_PORT:-6334}:6334"
+      - "6333:6333"
+      - "6334:6334"
     volumes:
       - ./docker-data/qdrant:/qdrant/storage
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:6333/healthz || exit 1"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
   redis:
     image: redis:7-alpine
     container_name: bidfusion-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "6379:6379"
     volumes:
       - ./docker-data/redis:/data
     healthcheck:
@@ -39,8 +50,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-bidfusion}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-bidfusion_minio_2024}
     ports:
-      - "${MINIO_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "9000:9000"
+      - "9001:9001"
     volumes:
       - ./docker-data/minio:/data
     command: server /data --console-address ":9001"
@@ -49,3 +60,51 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # ── Application ──
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bidfusion-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.docker
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bidfusion:${POSTGRES_PASSWORD:-bidfusion_pg_2024}@postgres:5432/bidfusion
+      DATABASE_URL_SYNC: postgresql://bidfusion:${POSTGRES_PASSWORD:-bidfusion_pg_2024}@postgres:5432/bidfusion
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
+      MINIO_HOST: minio
+      MINIO_PORT: 9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    container_name: bidfusion-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy

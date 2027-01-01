@@ -587,19 +587,35 @@ function MatchingTab({
 
   const [reevaluatingReqId, setReevaluatingReqId] = useState<string | null>(null);
 
+  const [isReevaluating, setIsReevaluating] = useState(false);
+  const [isForceRefreshing, setIsForceRefreshing] = useState(false);
+
   const reevaluateMutation = useMutation({
     mutationFn: async () => (await apiClient.post(`/tenders/${tenderId}/reevaluate`)).data,
     onSuccess: () => {
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 8000);
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 15000);
+      setIsReevaluating(true);
+      // Poll until results updated
+      const poll = setInterval(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+      }, 5000);
+      setTimeout(() => { clearInterval(poll); setIsReevaluating(false); }, 60000);
+      // Also check earlier
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }).then(() => {
+          setIsReevaluating(false);
+        });
+      }, 15000);
     },
   });
 
   const forceRefreshMutation = useMutation({
     mutationFn: async () => (await apiClient.post(`/tenders/${tenderId}/analyze?force_refresh=true`)).data,
     onSuccess: () => {
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 10000);
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 20000);
+      setIsForceRefreshing(true);
+      const poll = setInterval(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+      }, 5000);
+      setTimeout(() => { clearInterval(poll); setIsForceRefreshing(false); }, 120000);
     },
   });
 
@@ -677,34 +693,29 @@ function MatchingTab({
           <div className="flex justify-end gap-2 mt-3 pt-3 border-t border-[var(--bf-line)]">
             <button
               onClick={() => forceRefreshMutation.mutate()}
-              disabled={forceRefreshMutation.isPending}
+              disabled={isForceRefreshing || isReevaluating || forceRefreshMutation.isPending}
               title="Bóc tách lại PDF, không chạy lại đối chiếu"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-bg3)] text-[var(--bf-t2)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
             >
-              {forceRefreshMutation.isPending ? (
+              {isForceRefreshing ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="size-3.5" />
               )}
-              {forceRefreshMutation.isPending ? "Đang bóc lại..." : "Bóc lại PDF"}
+              {isForceRefreshing ? "Đang bóc lại..." : "Bóc lại PDF"}
             </button>
             <button
               onClick={() => reevaluateMutation.mutate()}
-              disabled={reevaluateMutation.isPending}
+              disabled={isReevaluating || isForceRefreshing || reevaluateMutation.isPending}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-vibg)] text-[var(--bf-vit)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
             >
-              {reevaluateMutation.isPending ? (
+              {isReevaluating ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="size-3.5" />
               )}
-              {reevaluateMutation.isPending ? "Đang đánh giá lại..." : "Chỉ đối chiếu lại"}
+              {isReevaluating ? "Đang đối chiếu lại..." : "Chỉ đối chiếu lại"}
             </button>
-            {(reevaluateMutation.isSuccess || forceRefreshMutation.isSuccess) && (
-              <span className="ml-1 text-[12px] text-[var(--bf-g)] font-semibold self-center">
-                Đã gửi yêu cầu, kết quả cập nhật sau vài giây
-              </span>
-            )}
           </div>
         </div>
       )}
@@ -1884,7 +1895,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
 
   /* Build PDF URL with page + search fragment */
   const basePdfUrl = mounted && token
-    ? `${process.env.NEXT_PUBLIC_API_URL}/tenders/${id}/pdf?token=${token}`
+    ? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/tenders/${id}/pdf?token=${token}`
     : null;
   const pdfFragment = (() => {
     if (!pdfPage) return "";

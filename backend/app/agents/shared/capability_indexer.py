@@ -49,7 +49,13 @@ def build_evidence_chunks(capabilities: dict) -> list[EvidenceChunk]:
         text = f"Doanh nghiệp: {company.get('name', '')}. MST: {company.get('tax_code', '')}. "
         text += f"Vốn điều lệ: {company.get('charter_capital', 0):,} VND. "
         text += f"Lĩnh vực: {', '.join(company.get('industry', []) or [])}. "
-        text += f"Công ty mẹ: {company.get('parent_company', '')}."
+        text += f"Công ty mẹ: {company.get('parent_company', '')}. "
+        if company.get("established_date"):
+            text += f"Thành lập: {company['established_date']}. "
+        if company.get("address"):
+            text += f"Địa chỉ: {company['address']}. "
+        if company.get("description"):
+            text += f"Giới thiệu: {company['description']}"
         chunks.append(EvidenceChunk(
             text=text, evidence_type="company",
             source_id=str(company.get("id", "")),
