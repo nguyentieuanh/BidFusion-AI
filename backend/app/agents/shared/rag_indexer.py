@@ -29,50 +29,45 @@ from app.agents.shared.cost_tracker import get_tracker
 
 logger = logging.getLogger(__name__)
 
-EMBED_MODEL = "text-embedding-3-large"
+EMBED_MODEL = "gemini-embedding-001"
 EMBED_DIM = 3072
 COLLECTION_PREFIX = "tender_"
 
 
 # ============================================================
-# Azure Embedding Client
+# Gemini Embedding Client
 # ============================================================
 
 def _embed_texts(texts: list[str], node: str = "") -> list[list[float]]:
-    """Call Azure text-embedding-3-large. Returns list of vectors."""
+    """Call Gemini embedding API. Returns list of vectors."""
     if not texts:
         return []
 
-    endpoint = settings.AZURE_DI_ENDPOINT
-    api_key = settings.AZURE_DI_KEY
-    url = f"{endpoint}/openai/deployments/{EMBED_MODEL}/embeddings?api-version=2024-02-01"
+    from google import genai
 
+    client = genai.Client(api_key=settings.API_KEY)
     tracker = get_tracker()
     t0 = time.time()
 
-    # Batch max 2048 texts per call (Azure limit), practical limit ~128 for latency
     all_vectors = []
     total_tokens = 0
-    BATCH = min(128, len(texts))
+
+    # Gemini embed_content supports batch — max ~100 per call
+    BATCH = 100
     for i in range(0, len(texts), BATCH):
         batch = texts[i:i + BATCH]
-        resp = httpx.post(
-            url,
-            headers={"api-key": api_key, "Content-Type": "application/json"},
-            json={"input": batch, "model": EMBED_MODEL},
-            timeout=30,
+        result = client.models.embed_content(
+            model=EMBED_MODEL,
+            contents=batch,
         )
-        data = resp.json()
-        if "data" not in data:
-            raise RuntimeError(f"Azure embedding failed: {data}")
-
-        for item in data["data"]:
-            all_vectors.append(item["embedding"])
-
-        total_tokens += data.get("usage", {}).get("total_tokens", 0)
+        for emb in result.embeddings:
+            all_vectors.append(emb.values)
+        # Estimate tokens (~2.5 chars per token for Vietnamese)
+        total_tokens += sum(len(t) for t in batch) // 3
 
     duration = time.time() - t0
     tracker.log_embedding(EMBED_MODEL, total_tokens, EMBED_DIM, len(texts), duration, node)
+    logger.info(f"[embed] {len(texts)} texts → {len(all_vectors)} vectors, {duration:.1f}s")
 
     return all_vectors
 

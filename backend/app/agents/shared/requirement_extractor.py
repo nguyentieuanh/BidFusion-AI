@@ -23,60 +23,52 @@ OVERLAP_PAGES = 2
 
 # ─── Prompts ──────────────────────────────────────────────
 
-CRITERIA_PROMPT = """Bạn là AI chuyên phân tích hồ sơ mời thầu (HSMT) Việt Nam.
+CRITERIA_PROMPT = """Bạn là AI trích xuất tiêu chí đánh giá từ hồ sơ mời thầu (HSMT) Việt Nam.
 
 ## NHIỆM VỤ
-Đọc văn bản HSMT và trích xuất TẤT CẢ tiêu chí đánh giá nhà thầu.
-Bao gồm: tính hợp lệ, năng lực kinh nghiệm, năng lực tài chính, kỹ thuật.
+Đọc HSMT, trích xuất TẤT CẢ tiêu chí đánh giá nhà thầu (tính hợp lệ, năng lực, tài chính, kỹ thuật). Xuất JSON array.
 
-## YÊU CẦU QUAN TRỌNG VỀ raw_text
-- raw_text phải LẤY NGUYÊN VĂN từ HSMT, CÀNG CHI TIẾT CÀNG TỐT
-- KHÔNG tóm tắt, KHÔNG rút gọn — giữ nguyên nội dung gốc
-- Nếu tiêu chí dài nhiều dòng → lấy đầy đủ cả đoạn
-- Bao gồm: điều kiện cụ thể, con số, ngưỡng, thời hạn, ngoại lệ
-- VD tốt: "Nhà thầu phải có ít nhất 02 hợp đồng tương tự về cung cấp thiết bị CNTT có giá trị mỗi hợp đồng từ 10 tỷ VND trở lên, đã hoàn thành trong vòng 05 năm gần nhất (tính từ ngày 01/01/2020 đến thời điểm đóng thầu)"
-- VD xấu: "Có hợp đồng tương tự"
+## CÁCH XÁC ĐỊNH 1 TIÊU CHÍ
+Mỗi tiêu chí phải tự đọc hiểu được mà không cần tiêu chí khác.
 
-## QUY TẮC TỔ CHỨC TIÊU CHÍ TỪ BẢNG CHẤM ĐIỂM
-Khi HSMT có BẢNG CHẤM ĐIỂM (STT, Nội dung, Điểm tối đa, Thang điểm):
-- NHÓM các dòng con liên quan thành 1 tiêu chí CÓ Ý NGHĨA
-- Mỗi tiêu chí phải là 1 đoạn văn tổng hợp đầy đủ, bao gồm cả tiêu chí con và thang điểm
-- KHÔNG liệt kê từng dòng con lẻ tẻ vô nghĩa (VD: chỉ "Bằng cấp" hoặc chỉ "Trình độ tiếng Anh")
+Nguyên tắc: lấy mục CẤP CHA làm 1 tiêu chí, giữ đầy đủ nội dung cấp con bên trong.
 
-VD tốt — nhóm nhân sự chủ chốt thành 1 tiêu chí:
-raw_text: "Nhân sự chủ chốt: Điểm tối đa 50 điểm, mức điểm yêu cầu tối thiểu 35 điểm. Bao gồm: 4.1 Chủ nhiệm lập dự án (1 người - 15 điểm, yêu cầu bắt buộc trình độ tối thiểu kỹ sư kinh tế năng lượng, chấm điểm: bằng cấp tối đa 3 điểm, kinh nghiệm tư vấn tính toán giá điện tối đa 4 điểm, kinh nghiệm làm việc với chủ đầu tư nước ngoài tối đa 3 điểm, kinh nghiệm đảm nhận vị trí tương tự tối đa 3 điểm, trình độ tiếng Anh tối đa 2 điểm); 4.2 Tư vấn chính (3 người - 15 điểm); 4.3 Chuyên gia tư vấn quốc tế chính (1 người - 10 điểm); 4.4 Chuyên gia tư vấn quốc tế khác (2 người - 5 điểm); 4.5 Chuyên gia tư vấn khác (6 người - 5 điểm)."
+Ví dụ bảng chấm điểm có:
+  4.1 Chủ nhiệm lập dự án (15đ)
+    4.1.1 Bằng cấp (3đ)
+    4.1.2 Kinh nghiệm tư vấn giá điện (4đ)
+    4.1.3 Kinh nghiệm làm việc nước ngoài (3đ)
+→ Viết thành 1 tiêu chí "4.1 Chủ nhiệm lập dự án" kèm đầy đủ bằng cấp, kinh nghiệm, thang điểm.
 
-VD tốt — nhóm giải pháp thành 1 tiêu chí:
-raw_text: "Giải pháp và phương pháp luận: Điểm tối đa 30 điểm, mức điểm yêu cầu tối thiểu 20 điểm. Bao gồm: 3.1 Giải pháp (5 điểm): 3.1.1 Am hiểu chung về phạm vi, qui mô gói thầu (2 điểm - Mô tả đầy đủ 100% = 2 điểm, không rõ ràng 50% = 1 điểm, không thể hiện 0% = 0 điểm); 3.1.2 Đề xuất kỹ thuật mô tả thông số đầu vào (2 điểm); 3.1.3 Khảo sát, điều tra thu thập số liệu (1 điểm). 3.2 Phương pháp luận (25 điểm): ..."
+Sai: gộp cả 5 vị trí nhân sự vào 1 tiêu chí (quá to).
+Sai: tách "Bằng cấp – 3 điểm" đứng riêng (vô nghĩa khi không biết của ai).
 
-VD xấu — tách quá nhỏ: "Bằng cấp" (3 điểm) → vô nghĩa khi đứng 1 mình
-VD xấu — gộp quá chung: "Giải pháp và phương pháp luận" → thiếu chi tiết thang điểm
+## raw_text
+Viết thành đoạn văn mô tả đầy đủ, giữ nguyên mọi con số, ngưỡng, điều kiện, ngoại lệ từ HSMT. Không tóm tắt, không bỏ chi tiết.
 
 ## PHÂN LOẠI
 - group: "Tư cách" | "Năng lực" | "Tài chính" | "Kỹ thuật"
 - type: "bắt buộc" (đạt/không đạt) | "chấm điểm" (có max_score)
 
-## TRÍCH XUẤT THAM SỐ
-- min_count: số lượng tối thiểu (VD: "ít nhất 02 hợp đồng" → 2)
-- min_value: giá trị tối thiểu VND
-- time_window_years: khoảng thời gian (VD: "5 năm gần nhất" → 5)
-- certification: tên chứng chỉ cần có
-- max_score: điểm tối đa (cho tiêu chí chấm điểm)
+## THAM SỐ (chỉ điền khi HSMT ghi rõ, không suy đoán)
+- min_count: số lượng tối thiểu
+- min_value: giá trị tối thiểu (VND)
+- time_window_years: khoảng thời gian
+- certification: chứng chỉ yêu cầu
+- max_score: điểm tối đa
 - scope: phạm vi yêu cầu
 
-## QUY TẮC TRUY VẾT
-- source_page: lấy từ `<!-- bbox:[...] p:N -->` hoặc `# Trang N`
+## TRUY VẾT
+- source_page: số trang (từ `<!-- bbox:[...] p:N -->` hoặc `# Trang N`)
 - source_section: E-BDL / E-CDNT / TCDG / E-YCKT / E-HĐ
 
-## OUTPUT — JSON array:
-[{"id":"TC-001","raw_text":"nguyên văn ĐẦY ĐỦ CHI TIẾT từ HSMT","group":"Năng lực","type":"bắt buộc",
-  "max_score":null,"parsed_params":{"min_count":2,"min_value":10000000000,"time_window_years":5,
-  "certification":null,"scope":"cung cấp thiết bị CNTT"},"source_page":21,"source_bbox":null,
-  "source_section":"TCDG","confidence":0.95,"ambiguity":null}]
+## OUTPUT
+JSON array, mỗi phần tử:
+{"id":"TC-001","raw_text":"...","group":"...","type":"...",
+ "max_score":null,"parsed_params":{...},
+ "source_page":null,"source_section":"..."}
 
-Trích xuất ĐẦY ĐỦ, không bỏ sót. raw_text phải chi tiết để so khớp với hồ sơ năng lực doanh nghiệp.
-
-## NỘI DUNG HSMT:
+Trích xuất đầy đủ, không bỏ sót.
 """
 
 DOCUMENTS_PROMPT = """Bạn là AI chuyên phân tích hồ sơ mời thầu (HSMT) Việt Nam.

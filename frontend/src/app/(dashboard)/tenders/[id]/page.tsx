@@ -452,6 +452,7 @@ function ExtractionTab({
   analysis: AIAnalysis | null;
   onSourceClick: (page: number, searchText?: string) => void;
 }) {
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const requirements = analysis?.requirements || [];
 
   /* Group requirements by group field */
@@ -509,16 +510,21 @@ function ExtractionTab({
     <div className="space-y-[14px]">
       {sortedGroups.map(([group, reqs]) => {
         const cfg = getGroupConfig(group);
+        const isCollapsed = collapsedGroups[group] ?? true;
         return (
           <div key={group} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-            <header className="flex items-center gap-2 mb-[14px]">
+            <header
+              className="flex items-center gap-2 cursor-pointer select-none"
+              onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group]: !isCollapsed }))}
+            >
               <span className="text-[var(--bf-g)]">{cfg.icon}</span>
-              <h2 className="text-[13px] font-bold tracking-wide">{cfg.title}</h2>
-              <span className="ml-auto text-[11px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-soft)] rounded-full px-2 py-[2px]">
+              <h2 className="text-[13px] font-bold tracking-wide flex-1">{cfg.title}</h2>
+              <span className="text-[11px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-soft)] rounded-full px-2 py-[2px]">
                 {reqs.length}
               </span>
+              {isCollapsed ? <ChevronDown className="size-4 text-[var(--bf-ink3)]" /> : <ChevronUp className="size-4 text-[var(--bf-ink3)]" />}
             </header>
-            <div className="space-y-2">
+            {!isCollapsed && <div className="space-y-2 mt-[14px]">
               {reqs.map((req) => (
                 <div key={req.id} className="rounded-[14px] bg-[var(--bf-soft)] p-3">
                   <div className="flex items-start gap-3">
@@ -556,7 +562,7 @@ function ExtractionTab({
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         );
       })}
@@ -578,6 +584,7 @@ function MatchingTab({
   tenderId: string;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const queryClient = useQueryClient();
   const matchingResults = analysis?.matching?.matching_results || [];
   const summary = analysis?.matching?.summary;
@@ -715,14 +722,19 @@ function MatchingTab({
 
         return sortedGroups.map(([group, items]) => {
           const cfg = getGroupConfig(group);
+          const isGroupCollapsed = collapsedGroups[group] ?? true;
           return (
             <div key={group} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-              <header className="flex items-center gap-2 mb-[14px]">
+              <header
+                className="flex items-center gap-2 cursor-pointer select-none"
+                onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group]: !isGroupCollapsed }))}
+              >
                 <span className="text-[var(--bf-g)]">{cfg.icon}</span>
                 <h2 className="text-[13px] font-bold tracking-wide flex-1">{cfg.title}</h2>
                 <span className="text-[12px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-n1)] rounded-full px-2 py-0.5">{items.length}</span>
+                {isGroupCollapsed ? <ChevronDown className="size-4 text-[var(--bf-ink3)]" /> : <ChevronUp className="size-4 text-[var(--bf-ink3)]" />}
               </header>
-              <div className="space-y-2">
+              {!isGroupCollapsed && <div className="space-y-2 mt-[14px]">
           {items.map((mr) => {
             const isExpanded = expandedId === mr.requirement_id;
             return (
@@ -786,7 +798,7 @@ function MatchingTab({
               </div>
             );
           })}
-              </div>
+              </div>}
             </div>
           );
         });
@@ -958,6 +970,7 @@ function ActivitiesTab({
 }) {
   const queryClient = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newPriority, setNewPriority] = useState("medium");
@@ -1158,20 +1171,21 @@ function ActivitiesTab({
           <Plus className="size-3.5" />
           Thêm việc
         </button>
-        {activities.length === 0 && (
-          <button
-            onClick={() => generateMutation.mutate()}
-            disabled={generateMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3 py-[6px] rounded-full font-semibold text-[12.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60"
-          >
-            {generateMutation.isPending ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="size-3.5" />
-            )}
-            Tạo từ AI
-          </button>
-        )}
+        <button
+          onClick={() => {
+            if (activities.length > 0 && !confirm("Xóa tất cả việc AI đã tạo và tạo lại?")) return;
+            generateMutation.mutate();
+          }}
+          disabled={generateMutation.isPending}
+          className="inline-flex items-center gap-1.5 px-3 py-[6px] rounded-full font-semibold text-[12.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60 cursor-pointer"
+        >
+          {generateMutation.isPending ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="size-3.5" />
+          )}
+          {activities.length > 0 ? "Tạo lại từ AI" : "Tạo từ AI"}
+        </button>
       </div>
 
       {/* Inline add form */}
@@ -1236,16 +1250,21 @@ function ActivitiesTab({
       {sortedGroups.map(([group, items]) => {
         const cfg = getGroupConfig(group);
         const doneCount = items.filter((a) => a.status.toLowerCase() === "done").length;
+        const isGroupCollapsed = collapsedGroups[group] ?? true;
         return (
           <div key={group} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-            <header className="flex items-center gap-2 mb-[14px]">
+            <header
+              className="flex items-center gap-2 cursor-pointer select-none"
+              onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group]: !isGroupCollapsed }))}
+            >
               <span className="text-[var(--bf-g)]">{cfg.icon}</span>
               <h2 className="text-[13px] font-bold tracking-wide flex-1">{cfg.title}</h2>
               <span className="text-[11px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-soft)] rounded-full px-2 py-[2px]">
                 {doneCount}/{items.length}
               </span>
+              {isGroupCollapsed ? <ChevronDown className="size-4 text-[var(--bf-ink3)]" /> : <ChevronUp className="size-4 text-[var(--bf-ink3)]" />}
             </header>
-            <div className="space-y-2">
+            {!isGroupCollapsed && <div className="space-y-2 mt-[14px]">
               {items.map((activity) => {
                 const isDone = activity.status.toLowerCase() === "done";
                 const isExpanded = expandedId === activity.id;
@@ -1270,20 +1289,28 @@ function ActivitiesTab({
                           )}
                           {priorityBadge(activity.priority)}
                           {activity.source_page != null && activity.source_page > 0 && (
-                            <SourceButton page={activity.source_page} onClick={onSourceClick} />
+                            <SourceButton page={activity.source_page} searchText={activity.requirement_text || undefined} onClick={onSourceClick} />
                           )}
                           {activity.ai_generated && (
                             <span className="text-[10px] font-bold text-[var(--bf-vit)] bg-[var(--bf-vibg)] rounded-full px-1.5 py-[1px]">AI</span>
                           )}
                         </div>
-                        <button
-                          onClick={() => setExpandedId(isExpanded ? null : activity.id)}
-                          className="text-left w-full"
+                        {/* Title — 2 lines collapsed, full when expanded */}
+                        <p
+                          className={`text-[12.5px] font-medium leading-relaxed ${isDone ? "line-through text-[var(--bf-ink3)]" : "text-[var(--bf-ink)]"}`}
+                          style={!isExpanded ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined}
                         >
-                          <p className={`text-[12.5px] font-medium leading-relaxed ${isDone ? "line-through text-[var(--bf-ink3)]" : "text-[var(--bf-ink)]"}`}>
-                            {activity.title}
+                          {activity.title}
+                        </p>
+                        {/* Description + evidence — always visible */}
+                        {activity.description && (
+                          <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium mt-1.5">{activity.description}</p>
+                        )}
+                        {activity.evidence_needed && (
+                          <p className="text-[11.5px] text-[var(--bf-ink3)] font-medium mt-1">
+                            <span className="font-bold">Hồ sơ:</span> {activity.evidence_needed}
                           </p>
-                        </button>
+                        )}
                       </div>
                       {/* Expand toggle */}
                       <button
@@ -1298,21 +1325,9 @@ function ActivitiesTab({
                       </button>
                     </div>
 
-                    {/* Expanded details */}
+                    {/* Expanded — AI reasoning + completion actions */}
                     {isExpanded && (
                       <div className="px-3 pb-3 pl-[42px] space-y-2">
-                        {activity.description && (
-                          <div className="bg-white/60 rounded-[10px] p-3">
-                            <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Mô tả</p>
-                            <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{activity.description}</p>
-                          </div>
-                        )}
-                        {activity.evidence_needed && (
-                          <div className="bg-white/60 rounded-[10px] p-3">
-                            <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Hồ sơ cần chuẩn bị</p>
-                            <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{activity.evidence_needed}</p>
-                          </div>
-                        )}
                         {activity.ai_reasoning && (
                           <div className="bg-[var(--bf-vibg)] rounded-[10px] p-3">
                             <p className="text-[11px] font-bold text-[var(--bf-vit)] uppercase tracking-wide mb-1">AI Reasoning</p>
@@ -1648,7 +1663,7 @@ function ActivitiesTab({
                   </div>
                 );
               })}
-            </div>
+            </div>}
           </div>
         );
       })}

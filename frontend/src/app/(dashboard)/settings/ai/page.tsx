@@ -21,6 +21,7 @@ interface StepConfig {
   supports: string[];
   model_alias: string;
   model_name: string;
+  max_tokens: number;
 }
 
 interface GeminiModelsInfo {
@@ -179,7 +180,7 @@ export default function AITasksPage() {
   });
 
   // Local draft state for pending changes
-  const [draft, setDraft] = useState<Record<string, { provider?: string; model_alias?: string }>>({});
+  const [draft, setDraft] = useState<Record<string, { provider?: string; model_alias?: string; max_tokens?: number }>>({});
   const [draftDefault, setDraftDefault] = useState<string | null>(null);
   const hasDraftChanges = Object.keys(draft).length > 0 || draftDefault !== null;
 
@@ -194,8 +195,12 @@ export default function AITasksPage() {
         if (changes.provider) {
           await apiClient.post("/monitoring/llm-provider", { step, provider: changes.provider });
         }
-        if (changes.model_alias) {
-          await apiClient.post("/monitoring/llm-provider/model", { step, model_alias: changes.model_alias });
+        if (changes.model_alias || changes.max_tokens) {
+          await apiClient.post("/monitoring/llm-provider/model", {
+            step,
+            model_alias: changes.model_alias || undefined,
+            max_tokens: changes.max_tokens || undefined,
+          });
         }
       }
     },
@@ -217,6 +222,9 @@ export default function AITasksPage() {
   }
   function getDefaultProvider() {
     return draftDefault || prov?.default_provider || "gemini";
+  }
+  function getStepMaxTokens(stepKey: string) {
+    return draft[stepKey]?.max_tokens || prov?.steps[stepKey]?.max_tokens || 4000;
   }
 
   return (
@@ -306,9 +314,14 @@ export default function AITasksPage() {
                         </select>
                       )}
                       <span className="text-[10px] text-[var(--bf-ink3)] font-mono">{stepInfo.model_name}</span>
-                      {stepInfo.supports.length === 1 && (
-                        <span className="text-[11px] text-[var(--bf-amt)] font-semibold">only</span>
-                      )}
+                      <input
+                        type="number"
+                        value={getStepMaxTokens(stepKey)}
+                        onChange={(e) => setDraft((d) => ({ ...d, [stepKey]: { ...d[stepKey], max_tokens: parseInt(e.target.value) || 4000 } }))}
+                        className="w-[80px] rounded-[8px] bg-[var(--bf-card)] border border-[var(--bf-line)] px-2 py-1 text-[11px] font-mono text-center"
+                        title="Max output tokens"
+                      />
+                      <span className="text-[10px] text-[var(--bf-ink3)]">tokens</span>
                     </div>
                   );
                 })}

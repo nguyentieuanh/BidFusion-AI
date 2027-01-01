@@ -48,7 +48,7 @@ class TenderActivity(TimestampMixin, Base):
     activity_type: Mapped[str] = mapped_column(
         Enum(ActivityType, native_enum=False), default=ActivityType.UPLOAD_DOCUMENT, nullable=False
     )
-    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     evidence_needed: Mapped[str | None] = mapped_column(String(500), nullable=True)  # Loại tài liệu cần
 

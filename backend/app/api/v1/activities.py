@@ -268,7 +268,7 @@ def _infer_activity_type(gap_text: str) -> str:
 def _generate_title(mr: dict, activity_type: str) -> str:
     group = mr.get("category", "")
     req_id = mr.get("requirement_id", "")
-    raw = (mr.get("raw_text") or "")[:60]
+    raw = mr.get("raw_text") or ""
 
     type_labels = {
         "upload_document": "Bổ sung tài liệu",
@@ -279,7 +279,7 @@ def _generate_title(mr: dict, activity_type: str) -> str:
         "obtain_cert": "Bổ sung chứng chỉ",
     }
     label = type_labels.get(activity_type, "Xử lý")
-    return f"{label}: {raw}..." if raw else f"{label} — {group} ({req_id})"
+    return f"{label}: {raw}" if raw else f"{label} — {group} ({req_id})"
 
 
 def _infer_evidence(mr: dict) -> str:

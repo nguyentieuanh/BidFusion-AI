@@ -24,12 +24,38 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await redis_client.connect()
     minio_client.ensure_bucket()
+    # Reset stuck "analyzing" tenders (pipeline threads died on previous restart)
+    await _reset_stuck_tenders()
     yield
     await redis_client.disconnect()
+
+
+async def _reset_stuck_tenders():
+    """Reset tenders stuck in ANALYZING status back to OPEN on startup."""
+    try:
+        from app.core.database import async_session_factory
+        from sqlalchemy import text
+        async with async_session_factory() as session:
+            result = await session.execute(text(
+                "UPDATE tenders SET status = 'OPEN', updated_at = now() "
+                "WHERE UPPER(status) = 'ANALYZING' "
+                "RETURNING id"
+            ))
+            stuck = result.fetchall()
+            if stuck:
+                await session.commit()
+                logger.warning(f"[startup] Reset {len(stuck)} stuck ANALYZING tenders to OPEN")
+            else:
+                logger.info("[startup] No stuck tenders")
+    except Exception as e:
+        logger.warning(f"[startup] Failed to reset stuck tenders: {e}")
 
 
 app = FastAPI(
