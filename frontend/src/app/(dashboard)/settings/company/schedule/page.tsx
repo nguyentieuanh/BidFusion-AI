@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
 import { Loader2, Activity, Zap, DollarSign, Clock } from "lucide-react";
+import { Paginated } from "@/components/paginated";
 
 interface CostSummary {
   total_analyzed: number;
@@ -207,48 +208,52 @@ export default function SchedulePage() {
                   <p className="text-[var(--bf-ink3)] text-[13px] font-medium">Chưa có dữ liệu phân tích.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto -mx-2">
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr>
-                        <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Mã</th>
-                        <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tên gói</th>
-                        <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Calls</th>
-                        <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tokens</th>
-                        <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Chi phí</th>
-                        <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Thời gian</th>
-                        <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Ngày</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tenders.map((t) => (
-                        <tr key={t.id} className="group">
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-bold rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
-                            {t.tender_code || "—"}
-                          </td>
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors max-w-[280px] truncate">
-                            {t.title}
-                          </td>
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-semibold text-right group-hover:bg-[var(--bf-soft)] transition-colors">
-                            {t.calls}
-                          </td>
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-semibold text-right group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
-                            {fmtTokens(t.tokens)}
-                          </td>
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-bold text-right group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
-                            <span className="text-[var(--bf-amt)]">{fmtUsd(t.cost_usd)}</span>
-                          </td>
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-right text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
-                            {fmtTime(t.elapsed_s)}
-                          </td>
-                          <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
-                            {fmtDate(t.analyzed_at)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Paginated items={tenders}>
+                  {(rows) => (
+                    <div className="overflow-x-auto -mx-2">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Mã</th>
+                            <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tên gói</th>
+                            <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Calls</th>
+                            <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Tokens</th>
+                            <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Chi phí</th>
+                            <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Thời gian</th>
+                            <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px] whitespace-nowrap">Ngày</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((t) => (
+                            <tr key={t.id} className="group">
+                              <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-bold rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
+                                {t.tender_code || "—"}
+                              </td>
+                              <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                                {t.title}
+                              </td>
+                              <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-semibold text-right group-hover:bg-[var(--bf-soft)] transition-colors">
+                                {t.calls}
+                              </td>
+                              <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-semibold text-right group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
+                                {fmtTokens(t.tokens)}
+                              </td>
+                              <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-bold text-right group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
+                                <span className="text-[var(--bf-amt)]">{fmtUsd(t.cost_usd)}</span>
+                              </td>
+                              <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-right text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
+                                {fmtTime(t.elapsed_s)}
+                              </td>
+                              <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors whitespace-nowrap">
+                                {fmtDate(t.analyzed_at)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Paginated>
               )}
             </div>
           </div>

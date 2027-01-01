@@ -339,7 +339,7 @@ function WinRing({ probability }: { probability: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[28px] font-semibold tracking-[-0.04em]" style={{ color }}>{pct}%</span>
-        <span className="text-[10px] font-medium text-[var(--bf-ink3)]">khả năng</span>
+        <span className="text-[10px] font-medium text-[var(--bf-ink3)]">điều kiện</span>
       </div>
     </div>
   );
@@ -357,7 +357,7 @@ const ANALYSIS_STEPS = [
   { key: "extract_requirements", label: "Bóc tách tiêu chí đánh giá" },
   { key: "index_capabilities", label: "Chỉ mục hồ sơ năng lực" },
   { key: "match_evidence", label: "Đối chiếu từng tiêu chí" },
-  { key: "calculate_win", label: "Tính khả năng trúng thầu" },
+  { key: "calculate_win", label: "Tính điều kiện dự thầu" },
 ];
 
 /* Map backend current_node → step index */
@@ -616,7 +616,7 @@ function MatchingTab({
           <div className="h-px bg-[var(--bf-line)] my-4" />
           <div className="rounded-[18px] bg-[var(--bf-g2)] p-5 text-center">
             <div className="bf-orb mx-auto mb-3" />
-            <p className="text-[13px] font-bold text-[var(--bf-gd)]">Khả năng trúng thầu</p>
+            <p className="text-[13px] font-bold text-[var(--bf-gd)]">Điều kiện dự thầu</p>
             <p className="text-[30px] font-semibold text-[var(--bf-g)] mt-1 tracking-[-0.04em]">&mdash; %</p>
             <p className="text-[12.5px] text-[var(--bf-ink3)] mt-1 font-medium">
               Nhấn &quot;Chạy AI phân tích&quot; để đánh giá
@@ -633,23 +633,23 @@ function MatchingTab({
       {summary && (
         <div className="bg-[var(--bf-card)] rounded-[22px] p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-center flex-1">
+            <div className="text-center flex-auto whitespace-nowrap">
               <p className="text-[20px] font-bold">{summary.total}</p>
               <p className="text-[11px] font-semibold text-[var(--bf-ink3)]">Tổng</p>
             </div>
-            <div className="text-center flex-1">
+            <div className="text-center flex-auto whitespace-nowrap">
               <p className="text-[20px] font-bold text-[var(--bf-gd)]">{summary.passed}</p>
               <p className="text-[11px] font-semibold text-[var(--bf-gd)]">Đạt</p>
             </div>
-            <div className="text-center flex-1">
+            <div className="text-center flex-auto whitespace-nowrap">
               <p className="text-[20px] font-bold text-[var(--bf-redt)]">{summary.failed}</p>
               <p className="text-[11px] font-semibold text-[var(--bf-redt)]">Không đạt</p>
             </div>
-            <div className="text-center flex-1">
+            <div className="text-center flex-auto whitespace-nowrap">
               <p className="text-[20px] font-bold text-[var(--bf-amt)]">{summary.insufficient || 0}</p>
               <p className="text-[11px] font-semibold text-[var(--bf-amt)]">Chưa đủ căn cứ</p>
             </div>
-            <div className="text-center flex-1">
+            <div className="text-center flex-auto whitespace-nowrap">
               <p className="text-[20px] font-bold text-[var(--bf-vit)]">{summary.gaps}</p>
               <p className="text-[11px] font-semibold text-[var(--bf-vit)]">Có gap</p>
             </div>
@@ -809,7 +809,7 @@ function MatchingTab({
         <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
           <header className="flex items-center gap-2 mb-[14px]">
             <span className="text-[var(--bf-g)]"><Scale className="size-4" /></span>
-            <h2 className="text-[13px] font-bold tracking-wide">KHẢ NĂNG TRÚNG THẦU</h2>
+            <h2 className="text-[13px] font-bold tracking-wide">ĐIỀU KIỆN DỰ THẦU</h2>
           </header>
 
           <div className="flex items-center justify-center mb-4">
@@ -1897,7 +1897,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
               <>
                 <span>&middot;</span>
                 <span className="font-bold text-[var(--bf-g)]">
-                  {Math.round(analysisData.win_probability * 100)}% khả năng trúng
+                  {Math.round(analysisData.win_probability * 100)}% điều kiện dự thầu
                 </span>
               </>
             )}

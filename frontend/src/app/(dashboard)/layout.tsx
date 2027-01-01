@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { SHOW_BID_PLANNING, SHOW_STATIC_SETTINGS, STATIC_SETTINGS_PAGES } from "@/lib/features";
 import { useAuth } from "@/hooks/use-auth";
 import {
-  LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen, Trophy,
+  LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen,
   Building2, GitBranch, Users, Settings, LogOut, Menu, Loader2, X,
   ChevronRight, List, Filter, Link2, Clock, Stamp, FileCheck, Bell,
   User, DollarSign, Sparkles, Shield, FileText,
@@ -16,15 +17,14 @@ interface SubItem { label: string; href: string; icon: React.ReactNode; }
 interface NavItem { label: string; href: string; icon: React.ReactNode; badge?: number; adminOnly?: boolean; subs?: SubItem[]; }
 interface NavGroup { title: string; items: NavItem[]; }
 
-const navGroups: NavGroup[] = [
+const allNavGroups: NavGroup[] = [
   {
     title: "Vận hành",
     items: [
       { label: "Tổng quan", href: "/dashboard", icon: <LayoutDashboard className="size-[18px]" /> },
       { label: "Hồ sơ năng lực", href: "/company", icon: <CircleCheckBig className="size-[18px]" /> },
-      { label: "Tìm cơ hội", href: "/tenders", icon: <Search className="size-[18px]" /> },
-      { label: "Chiến lược đề xuất", href: "/portfolio", icon: <BarChart3 className="size-[18px]" /> },
-      { label: "Kết quả đấu thầu", href: "/results", icon: <Trophy className="size-[18px]" /> },
+      { label: "Danh sách gói thầu", href: "/tenders", icon: <Search className="size-[18px]" /> },
+      ...(SHOW_BID_PLANNING ? [{ label: "Chiến lược đề xuất", href: "/portfolio", icon: <BarChart3 className="size-[18px]" /> }] : []),
     ],
   },
   {
@@ -49,13 +49,14 @@ const navGroups: NavGroup[] = [
           { label: "Thông báo và nhắc hạn", href: "/settings/workflow/notifications", icon: <Bell className="size-[16px]" /> },
         ],
       },
-      {
-        label: "Nguồn lực", href: "/settings/resources", icon: <Users className="size-[18px]" />,
-        subs: [
-          { label: "Nhân lực dự thầu", href: "/settings/resources", icon: <User className="size-[16px]" /> },
-          { label: "Đơn giá chi phí", href: "/settings/resources/pricing", icon: <DollarSign className="size-[16px]" /> },
-        ],
-      },
+      ...(SHOW_BID_PLANNING ? [
+        {
+          label: "Nguồn lực", href: "/settings/resources", icon: <Users className="size-[18px]" />,
+          subs: [
+            { label: "Nhân lực dự thầu", href: "/settings/resources", icon: <User className="size-[16px]" /> },
+            { label: "Đơn giá chi phí", href: "/settings/resources/pricing", icon: <DollarSign className="size-[16px]" /> },
+          ],
+        }] : []),
       {
         label: "Quản trị", href: "/admin/users", icon: <Settings className="size-[18px]" />, adminOnly: true,
         subs: [
@@ -69,6 +70,19 @@ const navGroups: NavGroup[] = [
     ],
   },
 ];
+
+const isShown = (href: string) => SHOW_STATIC_SETTINGS || !STATIC_SETTINGS_PAGES.includes(href);
+
+/** Bỏ các mục đang ẩn; mục cha bị ẩn bớt mục con thì đưa các mục còn lại lên làm mục chính. */
+const navGroups: NavGroup[] = allNavGroups.map((group): NavGroup => ({
+  ...group,
+  items: group.items.flatMap((item): NavItem[] => {
+    if (!item.subs) return isShown(item.href) ? [item] : [];
+    const subs = item.subs.filter((sub) => isShown(sub.href));
+    if (subs.length === item.subs.length) return [item];
+    return subs.map((sub) => ({ ...sub, adminOnly: item.adminOnly }));
+  }),
+}));
 
 function getInitials(name: string): string {
   return name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2);
@@ -292,7 +306,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
         </header>
 
-        <main className="min-h-[70vh] pt-[8px]">
+        <main className="min-h-[70vh] pt-[22px]">
           {children}
         </main>
       </div>
