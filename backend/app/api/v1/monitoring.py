@@ -106,21 +106,24 @@ async def get_activity_summary(session: DBSession, admin: AdminUser) -> dict:
 
 
 PIPELINE_STEPS = {
-    "extract_toc": {"label": "Trích xuất mục lục", "supports": ["gemini", "smartbot"]},
-    "extract_requirements": {"label": "Trích xuất tiêu chí", "supports": ["gemini"]},
-    "match_evidence": {"label": "Đối chiếu từng tiêu chí", "supports": ["gemini", "smartbot"]},
-    "calculate_win": {"label": "Tính xác suất trúng thầu", "supports": ["gemini", "smartbot"]},
-    "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"]},
+    "extract_toc": {"label": "Trích xuất mục lục", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
+    "extract_requirements": {"label": "Trích xuất tiêu chí", "supports": ["gemini"], "default_model": "V Pro"},
+    "match_evidence": {"label": "Đối chiếu từng tiêu chí", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
+    "calculate_win": {"label": "Tính xác suất trúng thầu", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
+    "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
 }
 
-# Default per-step providers: small tasks → smartbot, large → gemini
+# Default per-step providers
 _step_providers: dict[str, str] = {
     "extract_toc": "smartbot",
-    "extract_requirements": "gemini",  # needs >100K context
+    "extract_requirements": "gemini",
     "match_evidence": "smartbot",
     "calculate_win": "smartbot",
     "reevaluate": "smartbot",
 }
+
+# Per-step model alias override
+_step_models: dict[str, str] = {}
 
 
 def get_step_provider(step: str) -> str:
@@ -128,16 +131,25 @@ def get_step_provider(step: str) -> str:
     return _step_providers.get(step, settings.LLM_PROVIDER or "gemini")
 
 
+def get_step_model(step: str) -> str | None:
+    """Get the model alias for a specific pipeline step."""
+    return _step_models.get(step, PIPELINE_STEPS.get(step, {}).get("default_model"))
+
+
 @router.get("/llm-provider")
 async def get_llm_provider(admin: AdminUser) -> dict:
     """Get current LLM provider config per step."""
     default = settings.LLM_PROVIDER or "gemini"
+    from app.agents.shared.llm_client import MODEL_MAP
     steps = {}
     for step_key, step_info in PIPELINE_STEPS.items():
+        model_alias = _step_models.get(step_key, step_info.get("default_model", "V Flash"))
         steps[step_key] = {
             "label": step_info["label"],
             "provider": _step_providers.get(step_key, default),
             "supports": step_info["supports"],
+            "model_alias": model_alias,
+            "model_name": MODEL_MAP.get(model_alias, model_alias),
         }
 
     return {
@@ -178,6 +190,26 @@ async def set_step_provider(data: LLMStepUpdate, admin: AdminUser) -> dict:
         "message": f"Đã chuyển {data.step} sang {data.provider}",
         "step": data.step,
         "provider": data.provider,
+    }
+
+
+class LLMStepModelUpdate(BaseModel):
+    step: str
+    model_alias: str  # "V Flash", "V Swift", "V Pro"
+
+
+@router.post("/llm-provider/model")
+async def set_step_model(data: LLMStepModelUpdate, admin: AdminUser) -> dict:
+    """Set which Gemini model alias a step uses."""
+    if data.step not in PIPELINE_STEPS:
+        return {"error": f"Step '{data.step}' không tồn tại"}
+    _step_models[data.step] = data.model_alias
+    from app.agents.shared.llm_client import MODEL_MAP
+    return {
+        "message": f"{data.step} → {data.model_alias} ({MODEL_MAP.get(data.model_alias, '?')})",
+        "step": data.step,
+        "model_alias": data.model_alias,
+        "model_name": MODEL_MAP.get(data.model_alias, data.model_alias),
     }
 
 

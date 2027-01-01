@@ -19,6 +19,8 @@ interface StepConfig {
   label: string;
   provider: string;
   supports: string[];
+  model_alias: string;
+  model_name: string;
 }
 
 interface GeminiModelsInfo {
@@ -182,6 +184,12 @@ export default function AITasksPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
   });
 
+  const switchStepModelMutation = useMutation({
+    mutationFn: async ({ step, model_alias }: { step: string; model_alias: string }) =>
+      (await apiClient.post("/monitoring/llm-provider/model", { step, model_alias })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["llm-provider"] }),
+  });
+
   const switchDefaultMutation = useMutation({
     mutationFn: async (provider: string) =>
       (await apiClient.post("/monitoring/llm-provider/default", { provider })).data,
@@ -248,7 +256,8 @@ export default function AITasksPage() {
               <div className="space-y-2">
                 {Object.entries(prov.steps).map(([stepKey, stepInfo]) => (
                   <div key={stepKey} className="flex items-center gap-3 py-1.5">
-                    <span className="text-[13px] font-semibold w-[200px] shrink-0">{stepInfo.label}</span>
+                    <span className="text-[13px] font-semibold w-[180px] shrink-0">{stepInfo.label}</span>
+                    {/* Provider toggle */}
                     <div className="inline-flex gap-[2px] bg-[var(--bf-card)] rounded-full p-0.5">
                       {stepInfo.supports.map((p) => (
                         <button
@@ -265,8 +274,22 @@ export default function AITasksPage() {
                         </button>
                       ))}
                     </div>
+                    {/* Model alias selector (only for Gemini steps) */}
+                    {stepInfo.provider === "gemini" && (
+                      <select
+                        value={stepInfo.model_alias}
+                        onChange={(e) => switchStepModelMutation.mutate({ step: stepKey, model_alias: e.target.value })}
+                        className="rounded-[8px] bg-[var(--bf-card)] border border-[var(--bf-line)] px-2 py-1 text-[11px] font-bold text-[var(--bf-vit)] cursor-pointer"
+                      >
+                        <option value="V Flash">V Flash</option>
+                        <option value="V Swift">V Swift</option>
+                        <option value="V Pro">V Pro</option>
+                      </select>
+                    )}
+                    {/* Show resolved model name */}
+                    <span className="text-[10px] text-[var(--bf-ink3)] font-mono">{stepInfo.model_name}</span>
                     {stepInfo.supports.length === 1 && (
-                      <span className="text-[11px] text-[var(--bf-amt)] font-semibold">chỉ hỗ trợ {stepInfo.supports[0]}</span>
+                      <span className="text-[11px] text-[var(--bf-amt)] font-semibold">only</span>
                     )}
                   </div>
                 ))}

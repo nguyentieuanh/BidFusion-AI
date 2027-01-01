@@ -193,12 +193,18 @@ def call_llm(
 
     resolved = _resolve_provider(provider, step)
 
+    # Resolve model: explicit param > per-step config > default
+    effective_model = model
+    if not effective_model and step:
+        from app.api.v1.monitoring import get_step_model
+        effective_model = get_step_model(step)
+
     if resolved == "smartbot":
         text, tokens_in, tokens_out, duration = _call_smartbot(full_prompt, temperature, max_tokens)
         model_label = "smartbot"
     else:
-        text, tokens_in, tokens_out, duration = _call_gemini(full_prompt, model, temperature, max_tokens)
-        model_label = get_model_name(model)
+        text, tokens_in, tokens_out, duration = _call_gemini(full_prompt, effective_model, temperature, max_tokens)
+        model_label = get_model_name(effective_model)
 
     # Track cost
     from app.agents.shared.cost_tracker import get_tracker
