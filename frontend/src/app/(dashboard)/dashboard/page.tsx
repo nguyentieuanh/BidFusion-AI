@@ -3,7 +3,7 @@
 import { useQuery, useQueries } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import apiClient from "@/lib/api-client";
-import { Sparkles } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { HoursCard } from "@/components/charts";
 import { SHOW_BID_PLANNING, SHOW_BID_RESULTS } from "@/lib/features";
@@ -116,10 +116,10 @@ export default function DashboardPage() {
         </div>
         <Link
           href="/tenders"
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-ink)] shadow-[inset_0_0_0_1.3px_var(--bf-n2)] hover:bg-[var(--bf-inv)] hover:text-white hover:shadow-none transition-all duration-200"
+          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200"
         >
-          <Sparkles className="size-[16px]" />
-          Chạy thử luồng đầy
+          <Plus className="size-[16px]" />
+          Thêm gói thầu
         </Link>
       </div>
 
