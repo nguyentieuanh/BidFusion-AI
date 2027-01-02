@@ -19,6 +19,7 @@ from app.config import settings
 from app.agents.shared.capability_indexer import index_capabilities, retrieve_evidence
 from app.agents.shared.canonical_taxonomy import classify_requirement, get_allowed_types
 from app.agents.shared.deterministic_checks import evaluate_financial_requirement, compute_win_probability
+from app.agents.shared.eligibility_prompt import ELIGIBILITY_INSTRUCTION
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
 
@@ -337,7 +338,7 @@ def _reevaluate_tender(
                 upgraded = ""
                 if m.get("previous_conclusion"):
                     upgraded = f" [MỚI CẬP NHẬT: trước={m['previous_conclusion']}]"
-                req_lines.append(f"- {rid}: {conclusion}{upgraded} — {rtext}")
+                req_lines.append(f"- {rid} ({m.get('type') or 'bắt buộc'}): {conclusion}{upgraded} — {rtext}")
 
             remaining_gaps = [
                 m.get("gap", "") for m in matching_results
@@ -346,9 +347,8 @@ def _reevaluate_tender(
 
             win_result = call_llm_json(step="calculate_win",
                 prompt=(
-                    f'Đánh giá khả năng trúng thầu dựa trên kết quả đối chiếu MỚI NHẤT. Trả JSON thuần:\n'
-                    f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'
-                    f'"strengths":["..."],"weaknesses":["..."],"reasoning":"..."}}\n\n'
+                    ELIGIBILITY_INSTRUCTION
+                    + 'Dựa trên kết quả đối chiếu MỚI NHẤT.\n'
                     f'GÓI THẦU: {tender_title}\n\n'
                     f'TỔNG QUAN: Đạt={passed}/{total}, Không đạt={failed}, '
                     f'Chưa đủ căn cứ={total - passed - failed}, Gaps={len(remaining_gaps)}\n\n'

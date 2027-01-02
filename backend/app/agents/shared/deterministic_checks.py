@@ -258,7 +258,7 @@ def compute_win_probability(
         reasoning = (
             f"Có {len(mandatory_failures)} tiêu chí bắt buộc Không đạt "
             f"({', '.join(mandatory_failures[:3])}). "
-            f"Xác suất trúng thầu gần bằng 0."
+            f"Chưa đủ điều kiện dự thầu."
         )
     else:
         pass_rate = passed / total if total > 0 else 0

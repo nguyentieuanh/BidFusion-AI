@@ -22,6 +22,7 @@ from app.agents.shared.canonical_taxonomy import (
 from app.agents.shared.deterministic_checks import (
     evaluate_financial_requirement, detect_external_attachment,
 )
+from app.agents.shared.eligibility_prompt import ELIGIBILITY_INSTRUCTION
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
 
@@ -169,17 +170,15 @@ def node_calculate_win(state: VerifyState) -> dict:
             rid = m.get("requirement_id", "?")
             conclusion = m.get("conclusion", "?")
             rtext = (m.get("raw_text") or "")[:80]
-            req_lines.append(f"- {rid}: {conclusion} — {rtext}")
+            req_lines.append(f"- {rid} ({m.get('type') or 'bắt buộc'}): {conclusion} — {rtext}")
         req_summary = "\n".join(req_lines)
 
         gaps = [m for m in matching_results if m.get("gap")]
 
         win_result = call_llm_json(step="calculate_win",
             prompt=(
-                f'Đánh giá khả năng trúng thầu. Trả JSON thuần:\n'
-                f'{{"win_probability":0.0-1.0,"confidence_level":"high|medium|low",'
-                f'"strengths":["..."],"weaknesses":["..."],"reasoning":"..."}}\n\n'
-                f'GÓI THẦU: {state.get("tender_title") or ""} — '
+                ELIGIBILITY_INSTRUCTION
+                + f'GÓI THẦU: {state.get("tender_title") or ""} — '
                 f'{state.get("estimated_value") or 0:,} VND — {state.get("procuring_entity") or ""}\n\n'
                 f'TỔNG QUAN: Đạt={summary.get("passed",0)}/{summary.get("total",0)}, '
                 f'Không đạt={summary.get("failed",0)}, Chưa đủ căn cứ={summary.get("insufficient",0)}, '
