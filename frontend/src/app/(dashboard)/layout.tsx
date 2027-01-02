@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { SHOW_BID_PLANNING, SHOW_STATIC_SETTINGS, STATIC_SETTINGS_PAGES } from "@/lib/features";
 import { useAuth } from "@/hooks/use-auth";
+import apiClient from "@/lib/api-client";
 import {
   LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen,
   Building2, GitBranch, Users, Settings, LogOut, Menu, Loader2, X,
@@ -61,7 +63,7 @@ const allNavGroups: NavGroup[] = [
         label: "Quản trị", href: "/admin/users", icon: <Settings className="size-[18px]" />, adminOnly: true,
         subs: [
           { label: "Quản lý gói thầu", href: "/tenders/manage", icon: <FolderOpen className="size-[16px]" /> },
-          { label: "Nhiệm vụ AI", href: "/settings/ai", icon: <Sparkles className="size-[16px]" /> },
+          { label: "Cấu hình AI", href: "/settings/ai", icon: <Sparkles className="size-[16px]" /> },
           { label: "Người dùng", href: "/admin/users", icon: <Users className="size-[16px]" /> },
           { label: "Vai trò và quyền", href: "/settings/roles", icon: <Shield className="size-[16px]" /> },
           { label: "Nhật ký thay đổi", href: "/settings/audit", icon: <Clock className="size-[16px]" /> },
@@ -103,8 +105,23 @@ function BidFusionIcon() {
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  // Fetch pending suggestion count for badge on "Hồ sơ năng lực"
+  const companiesQuery = useQuery<Array<{ id: string }>>({
+    queryKey: ["companies"],
+    queryFn: async () => (await apiClient.get("/companies")).data,
+    staleTime: 120_000,
+  });
+  const companyId = companiesQuery.data?.[0]?.id;
+  const pendingQuery = useQuery<{ pending: number }>({
+    queryKey: ["suggestions-pending-count", companyId],
+    queryFn: async () => (await apiClient.get(`/companies/${companyId}/suggestions/count`)).data,
+    enabled: !!companyId,
+    refetchInterval: 30_000,
+  });
+  const pendingBadge = pendingQuery.data?.pending || 0;
 
   return (
     <nav className="flex flex-col gap-0.5">
@@ -117,7 +134,11 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             <p className="px-3 pt-[14px] pb-[6px] text-[12.5px] font-semibold text-[var(--bf-ink3)]">
               {group.title}
             </p>
-            {visibleItems.map((item) => {
+            {visibleItems.map((rawItem) => {
+              // Inject dynamic badge for "Hồ sơ năng lực"
+              const item = rawItem.href === "/company" && pendingBadge > 0
+                ? { ...rawItem, badge: pendingBadge }
+                : rawItem;
               const hasSubs = item.subs && item.subs.length > 0;
               const isExpanded = expanded[item.label] || (hasSubs && item.subs!.some(s => pathname.startsWith(s.href)));
               const allHrefs = navGroups.flatMap(g => g.items.filter(i => !i.subs).map(i => i.href));

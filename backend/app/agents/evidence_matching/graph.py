@@ -17,7 +17,7 @@ from langgraph.graph import StateGraph, END
 
 from app.agents.shared.capability_indexer import index_capabilities, retrieve_evidence
 from app.agents.shared.canonical_taxonomy import (
-    classify_requirement, get_allowed_types, is_declaration_only, is_evaluation_only,
+    classify_requirement, get_allowed_types,
 )
 from app.agents.shared.deterministic_checks import (
     evaluate_financial_requirement, detect_external_attachment,
@@ -59,9 +59,10 @@ def node_index_capabilities(state: VerifyState) -> dict:
 
 
 def node_match_evidence(state: VerifyState) -> dict:
-    """For each requirement: classify → deterministic check OR (Qdrant retrieve → LLM evaluate).
+    """For each requirement: retrieve evidence → LLM evaluate.
 
-    Embedding calls use retry with backoff (handled in rag_indexer._embed_texts).
+    Phân loại (canonical_key) chỉ dùng để filter Qdrant + thêm context cho AI.
+    Tất cả tiêu chí đều được AI đánh giá — không skip.
     """
     requirements = state.get("requirements", [])
     company_id = state["company_id"]
@@ -77,8 +78,8 @@ def node_match_evidence(state: VerifyState) -> dict:
         if not req_text:
             continue
 
-        # ── Step 1: Classify requirement ──
-        canonical_key = classify_requirement(req)
+        # Classify → dùng để filter Qdrant + context
+        canonical_key = req.get("canonical_key") or classify_requirement(req)
         allowed_types = get_allowed_types(canonical_key)
         attachment = detect_external_attachment(req_text)
 
@@ -92,41 +93,18 @@ def node_match_evidence(state: VerifyState) -> dict:
             "needs_attachment_parse": attachment["needs_attachment_parse"],
         }
 
-        # ── Step 2: Declaration-only → auto skip ──
-        if is_declaration_only(canonical_key):
-            matching_results.append({
-                "requirement_id": req["id"],
-                "conclusion": "Chưa đủ căn cứ",
-                "reasoning": f"Tiêu chí kê khai ({canonical_key}), cần nhà thầu tự khai báo",
-                "evidence_used": [],
-                "gap": "Cần chuẩn bị bản kê khai / cam kết",
-                **base_fields,
-            })
-            continue
-
-        # ── Step 2b: Evaluation-only → auto mark ──
-        if is_evaluation_only(canonical_key):
-            matching_results.append({
-                "requirement_id": req["id"],
-                "conclusion": "Đạt",
-                "reasoning": f"Tiêu chí phương pháp/quy trình ({canonical_key}), không cần bằng chứng năng lực",
-                "evidence_used": [],
-                "gap": None,
-                **base_fields,
-            })
-            continue
-
-        # ── Step 3: Deterministic financial check ──
+        # Thêm context tài chính nếu là tiêu chí financial
+        financial_context = ""
         fin_result = evaluate_financial_requirement(req, financials, canonical_key)
         if fin_result is not None:
-            matching_results.append({
-                "requirement_id": req["id"],
-                **fin_result,
-                **base_fields,
-            })
-            continue
+            financial_context = (
+                f"\n\nKIỂM TRA SỐ HỌC (Python):\n"
+                f"Kết luận: {fin_result['conclusion']}\n"
+                f"Chi tiết: {fin_result['reasoning']}\n"
+                f"Bằng chứng: {', '.join(fin_result.get('evidence_used', []))}"
+            )
 
-        # ── Step 4: Hybrid retrieval → LLM evaluate ──
+        # Retrieve evidence từ Qdrant (filter theo canonical_key)
         evidence = retrieve_evidence(
             company_id, req_text, top_k=5,
             allowed_types=allowed_types if allowed_types else None,
@@ -144,18 +122,22 @@ def node_match_evidence(state: VerifyState) -> dict:
             f'"evidence_used":["tên"],"reasoning":"giải thích","gap":null}}\n\n'
             f'TIÊU CHÍ: {req_text}\nLOẠI: {req.get("type","bắt buộc")}\n'
             f'PHÂN LOẠI: {canonical_key}\n\n'
-            f'BẰNG CHỨNG:\n{evidence_text}'
+            f'BẰNG CHỨNG TỪ HỒ SƠ NĂNG LỰC:\n{evidence_text}'
+            f'{financial_context}'
         )
 
         try:
-            result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500, step="match_evidence")
+            result = call_llm_json(prompt=prompt, temperature=0, max_tokens=500, step="match_evidence")
             result.update(base_fields)
+            result["concluded_by"] = "ai"
+            result["ai_conclusion"] = result.get("conclusion")
             matching_results.append(result)
         except Exception as e:
             matching_results.append({
                 "requirement_id": req["id"], "conclusion": "Chưa đủ căn cứ",
                 "reasoning": f"Lỗi: {str(e)[:100]}", "evidence_used": [],
-                "gap": None, **base_fields,
+                "gap": None, "concluded_by": "ai", "ai_conclusion": "Chưa đủ căn cứ",
+                **base_fields,
             })
 
     passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))

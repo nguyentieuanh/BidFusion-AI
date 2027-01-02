@@ -404,3 +404,96 @@ async def reevaluate_requirement(
         "requirement_id": requirement_id,
         "status": "reevaluating",
     }
+
+
+@router.patch("/{tender_id}/requirements/{requirement_id}/conclusion")
+async def override_requirement_conclusion(
+    tender_id: uuid.UUID,
+    requirement_id: str,
+    session: DBSession,
+    current_user: CurrentUser,
+    conclusion: str = "Chưa đủ căn cứ",
+    note: str = "",
+) -> dict:
+    """User override conclusion for a requirement."""
+    from app.core.exceptions import BadRequestException
+    from datetime import datetime, timezone
+
+    valid_conclusions = {"Đạt", "Không đạt", "Chưa đủ căn cứ"}
+    if conclusion not in valid_conclusions:
+        raise BadRequestException(f"conclusion phải là: {valid_conclusions}")
+
+    dal = TenderDAL(session)
+    tender = await dal.get_by_id(tender_id)
+    if not tender:
+        raise NotFoundException("Gói thầu không tồn tại")
+    if not tender.ai_analysis_result:
+        raise BadRequestException("Gói thầu chưa được phân tích")
+    if current_user.company_id and tender.company_id != current_user.company_id:
+        raise BadRequestException("Không có quyền")
+
+    analysis = tender.ai_analysis_result if isinstance(tender.ai_analysis_result, dict) else {}
+    matching_results = analysis.get("matching", {}).get("matching_results", [])
+
+    # Find and update the requirement
+    found = False
+    for mr in matching_results:
+        if mr.get("requirement_id") != requirement_id:
+            continue
+        found = True
+        old_conclusion = mr.get("conclusion", "")
+
+        # Save AI conclusion if first override
+        if not mr.get("ai_conclusion"):
+            mr["ai_conclusion"] = old_conclusion
+
+        # Push to history
+        history = mr.get("conclusion_history", [])
+        history.append({
+            "at": datetime.now(timezone.utc).isoformat(),
+            "by": "user",
+            "from": old_conclusion,
+            "to": conclusion,
+            "note": note,
+            "user": current_user.full_name or current_user.email,
+        })
+        mr["conclusion_history"] = history
+
+        # Update conclusion
+        mr["conclusion"] = conclusion
+        mr["concluded_by"] = "user"
+        mr["conclusion_note"] = note
+        mr["gap"] = None if conclusion == "Đạt" else (note or mr.get("gap"))
+        break
+
+    if not found:
+        raise NotFoundException(f"Tiêu chí {requirement_id} không tồn tại")
+
+    # Recalc summary
+    from app.core.normalize import conclusion_is_pass, conclusion_is_fail
+    passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
+    failed = sum(1 for m in matching_results if conclusion_is_fail(m.get("conclusion")))
+    total = len(matching_results)
+    gaps = sum(1 for m in matching_results if m.get("gap"))
+
+    analysis["matching"]["matching_results"] = matching_results
+    analysis["matching"]["summary"] = {
+        "total": total, "passed": passed, "failed": failed,
+        "insufficient": total - passed - failed, "gaps": gaps,
+    }
+
+    # Save
+    import json
+    from sqlalchemy import text as sa_text
+    await session.execute(sa_text(
+        "UPDATE tenders SET ai_analysis_result = :a, updated_at = now() WHERE id = :id"
+    ), {"a": json.dumps(analysis, ensure_ascii=False, default=str), "id": str(tender_id)})
+    await session.commit()
+
+    return {
+        "requirement_id": requirement_id,
+        "conclusion": conclusion,
+        "concluded_by": "user",
+        "previous": old_conclusion,
+        "summary": analysis["matching"]["summary"],
+    }

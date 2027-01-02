@@ -222,31 +222,105 @@ for entry in TAXONOMY:
 
 
 def classify_requirement(req: dict) -> str:
-    """Classify a requirement into a canonical_key.
-
-    Strategy (v2.1):
-      1. Match against first 200 chars (tiêu đề) — avoids boilerplate at end
-      2. If no match → scan full raw_text
-      3. Fallback → "KHAC"
-
-    Regex runs on original Vietnamese text (có dấu), not normalized.
-    """
+    """Classify a single requirement using regex. Fallback for LLM classify."""
     raw_text = req.get("raw_text", "")
     header = raw_text[:200]
 
-    # Pass 1: match header (tiêu đề)
     for key, patterns, _ in _COMPILED_PATTERNS:
         for pat in patterns:
             if pat.search(header):
                 return key
 
-    # Pass 2: match full text
     for key, patterns, _ in _COMPILED_PATTERNS:
         for pat in patterns:
             if pat.search(raw_text):
                 return key
 
     return "KHAC"
+
+
+def classify_requirements_batch(requirements: list[dict]) -> list[dict]:
+    """Classify all requirements using SmartBot LLM in 1 batch call.
+
+    Returns requirements with canonical_key, declaration_only, allowed_types added.
+    Falls back to regex if LLM fails.
+    """
+    import json
+    import logging
+    from app.agents.shared.llm_client import call_llm_json
+
+    logger = logging.getLogger(__name__)
+
+    if not requirements:
+        return requirements
+
+    # Build concise list for LLM
+    req_lines = []
+    for r in requirements:
+        rid = r.get("id", "?")
+        raw = r.get("raw_text", "")[:150]
+        req_lines.append(f"{rid}: {raw}")
+
+    # All canonical keys with descriptions
+    key_descriptions = "\n".join([
+        f"- {e['canonical_key']}: {', '.join(e['keywords'][:3])}. "
+        f"{'[KÊ KHAI - không cần bằng chứng]' if e['declaration_only'] else ''}"
+        f"{'[CHỈ PHƯƠNG PHÁP - không đánh giá]' if e['evaluation_only'] else ''}"
+        for e in TAXONOMY
+    ])
+
+    prompt = (
+        'Phân loại các tiêu chí HSMT vào canonical_key phù hợp nhất. Trả JSON array.\n\n'
+        'DANH SÁCH CANONICAL_KEY:\n'
+        f'{key_descriptions}\n'
+        '- NGHIA_VU_THUE: kê khai thuế, nộp thuế [KÊ KHAI]\n'
+        '- KHAC: không thuộc loại nào ở trên\n\n'
+        'OUTPUT: [{"id":"TC-001","canonical_key":"BAO_DAM_DU_THAU","declaration_only":true}, ...]\n\n'
+        'Lưu ý:\n'
+        '- declaration_only=true nếu tiêu chí chỉ cần kê khai/cam kết, không cần bằng chứng năng lực\n'
+        '- Phân biệt: "bảo đảm dự thầu" ≠ "uy tín nhà thầu", "nghĩa vụ thuế" = kê khai\n\n'
+        'TIÊU CHÍ:\n' + "\n".join(req_lines)
+    )
+
+    try:
+        results = call_llm_json(
+            step="classify_requirements",
+            prompt=prompt,
+            temperature=0,
+            provider="smartbot",
+        )
+
+        # Map results back to requirements
+        result_map = {r["id"]: r for r in results} if isinstance(results, list) else {}
+
+        for req in requirements:
+            rid = req.get("id", "")
+            classified = result_map.get(rid, {})
+            canonical_key = classified.get("canonical_key", "")
+
+            # Validate canonical_key exists in taxonomy or is known extra key
+            valid_keys = {e["canonical_key"] for e in TAXONOMY} | {"NGHIA_VU_THUE", "KHAC"}
+            if canonical_key not in valid_keys:
+                canonical_key = classify_requirement(req)  # regex fallback
+
+            req["canonical_key"] = canonical_key
+            req["declaration_only"] = classified.get("declaration_only", False)
+
+            # Set allowed_types from taxonomy
+            entry = get_taxonomy_entry(canonical_key)
+            if entry:
+                req["declaration_only"] = entry["declaration_only"]
+
+        logger.info(f"[taxonomy] LLM classified {len(requirements)} requirements")
+        return requirements
+
+    except Exception as e:
+        logger.warning(f"[taxonomy] LLM classify failed, using regex fallback: {e}")
+        for req in requirements:
+            req["canonical_key"] = classify_requirement(req)
+            entry = get_taxonomy_entry(req["canonical_key"])
+            req["declaration_only"] = entry["declaration_only"] if entry else False
+        return requirements
 
 
 def get_taxonomy_entry(canonical_key: str) -> TaxonomyEntry | None:

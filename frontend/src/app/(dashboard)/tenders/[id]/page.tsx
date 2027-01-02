@@ -105,6 +105,10 @@ interface MatchingResult {
   raw_text: string;
   reevaluated_at?: string | null;
   previous_conclusion?: string | null;
+  concluded_by?: string | null;
+  ai_conclusion?: string | null;
+  conclusion_note?: string | null;
+  canonical_key?: string | null;
 }
 
 interface MatchingSummary {
@@ -132,8 +136,9 @@ interface CostInfo {
   total_calls: number;
   total_tokens: number;
   total_cost_usd: number;
-  elapsed_s: number;
-  by_model: Record<string, CostByModel>;
+  elapsed_s?: number;
+  total_duration_s?: number;
+  by_model?: Record<string, CostByModel>;
 }
 
 interface AIAnalysis {
@@ -580,8 +585,18 @@ function MatchingTab({
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [conclusionFilter, setConclusionFilter] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const matchingResults = analysis?.matching?.matching_results || [];
+  const filteredResults = conclusionFilter
+    ? matchingResults.filter((m: MatchingResult) => {
+        if (conclusionFilter === "Đạt") return isPass(m.conclusion);
+        if (conclusionFilter === "Không đạt") return m.conclusion === "Không đạt";
+        if (conclusionFilter === "Chưa đủ căn cứ") return !isPass(m.conclusion) && m.conclusion !== "Không đạt";
+        if (conclusionFilter === "gap") return !!m.gap;
+        return true;
+      })
+    : matchingResults;
   const summary = analysis?.matching?.summary;
   const winProb = analysis?.win_probability;
 
@@ -618,6 +633,20 @@ function MatchingTab({
       setTimeout(() => { clearInterval(poll); setIsForceRefreshing(false); }, 120000);
     },
   });
+
+  const overrideConclusionMutation = useMutation({
+    mutationFn: async ({ reqId, conclusion, note }: { reqId: string; conclusion: string; note?: string }) =>
+      (await apiClient.patch(`/tenders/${tenderId}/requirements/${reqId}/conclusion`, { conclusion, note })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+    },
+  });
+
+  const cycleConclusion = (current: string) => {
+    if (isPass(current)) return "Không đạt";
+    if (current === "Không đạt") return "Chưa đủ căn cứ";
+    return "Đạt";
+  };
 
   const reevaluateReqMutation = useMutation({
     mutationFn: async (requirementId: string) => {
@@ -668,27 +697,30 @@ function MatchingTab({
       {summary && (
         <div className="bg-[var(--bf-card)] rounded-[22px] p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-center flex-auto whitespace-nowrap">
-              <p className="text-[20px] font-bold">{summary.total}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-ink3)]">Tổng</p>
-            </div>
-            <div className="text-center flex-auto whitespace-nowrap">
-              <p className="text-[20px] font-bold text-[var(--bf-gd)]">{summary.passed}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-gd)]">Đạt</p>
-            </div>
-            <div className="text-center flex-auto whitespace-nowrap">
-              <p className="text-[20px] font-bold text-[var(--bf-redt)]">{summary.failed}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-redt)]">Không đạt</p>
-            </div>
-            <div className="text-center flex-auto whitespace-nowrap">
-              <p className="text-[20px] font-bold text-[var(--bf-amt)]">{summary.insufficient || 0}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-amt)]">Chưa đủ căn cứ</p>
-            </div>
-            <div className="text-center flex-auto whitespace-nowrap">
-              <p className="text-[20px] font-bold text-[var(--bf-vit)]">{summary.gaps}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-vit)]">Có gap</p>
-            </div>
+            {[
+              { key: null, value: summary.total || 0, label: "Tổng", color: "" },
+              { key: "Đạt", value: summary.passed || 0, label: "Đạt", color: "var(--bf-gd)" },
+              { key: "Không đạt", value: summary.failed || 0, label: "Không đạt", color: "var(--bf-redt)" },
+              { key: "Chưa đủ căn cứ", value: summary.insufficient || 0, label: "Chưa đủ căn cứ", color: "var(--bf-amt)" },
+              { key: "gap", value: summary.gaps || 0, label: "Có gap", color: "var(--bf-vit)" },
+            ].map(({ key, value, label, color }) => (
+              <button
+                key={label}
+                onClick={() => setConclusionFilter(conclusionFilter === key ? null : key)}
+                className={`text-center flex-auto whitespace-nowrap cursor-pointer rounded-xl py-1 transition-all ${conclusionFilter === key ? "bg-[var(--bf-soft)] ring-2 ring-[var(--bf-g)]" : "hover:bg-[var(--bf-bg3)]"}`}
+              >
+                <p className="text-[20px] font-bold" style={{ color: color || undefined }}>{value}</p>
+                <p className="text-[11px] font-semibold" style={{ color: color || "var(--bf-ink3)" }}>{label}</p>
+              </button>
+            ))}
           </div>
+          {conclusionFilter && (
+            <div className="flex justify-center mt-2">
+              <button onClick={() => setConclusionFilter(null)} className="text-[11px] text-[var(--bf-g)] font-bold hover:underline cursor-pointer">
+                Bỏ lọc
+              </button>
+            </div>
+          )}
           {/* Reevaluate + Force refresh buttons */}
           <div className="flex justify-end gap-2 mt-3 pt-3 border-t border-[var(--bf-line)]">
             <button
@@ -754,7 +786,7 @@ function MatchingTab({
       {/* Matching results — grouped by category */}
       {(() => {
         const groups: Record<string, MatchingResult[]> = {};
-        for (const mr of matchingResults) {
+        for (const mr of filteredResults) {
           const g = mr.category || "Khác";
           if (!groups[g]) groups[g] = [];
           groups[g].push(mr);
@@ -789,8 +821,22 @@ function MatchingTab({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{mr.requirement_id}</span>
-                      {conclusionTag(mr.conclusion)}
-                      {mr.reevaluated_at && mr.previous_conclusion && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = cycleConclusion(mr.conclusion);
+                          overrideConclusionMutation.mutate({ reqId: mr.requirement_id, conclusion: next });
+                        }}
+                        disabled={overrideConclusionMutation.isPending}
+                        className="cursor-pointer hover:opacity-70 transition-opacity"
+                        title={`Click để đổi sang: ${cycleConclusion(mr.conclusion)}${mr.ai_conclusion && mr.ai_conclusion !== mr.conclusion ? ` (AI gốc: ${mr.ai_conclusion})` : ""}`}
+                      >
+                        {conclusionTag(mr.conclusion)}
+                      </button>
+                      {mr.concluded_by === "user" && (
+                        <span className="text-[9px] font-bold rounded-full px-1.5 py-0.5 bg-amber-100 text-amber-700">do User</span>
+                      )}
+                      {mr.reevaluated_at && mr.previous_conclusion && mr.previous_conclusion !== mr.conclusion && (
                         <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 bg-blue-100 text-blue-700 flex items-center gap-0.5" title={`Trước: ${mr.previous_conclusion}`}>
                           <RefreshCw className="size-2.5" />
                           {mr.previous_conclusion}→{isPass(mr.conclusion) ? "Đạt" : mr.conclusion}
@@ -875,15 +921,6 @@ function MatchingTab({
             <WinRing probability={winProb.win_probability} />
           </div>
 
-          {/* Confidence level */}
-          {winProb.confidence_level && (
-            <div className="flex justify-center mb-3">
-              <span className="inline-flex items-center rounded-full px-[11px] py-[3px] text-[12.5px] font-bold bg-[var(--bf-soft)] text-[var(--bf-ink2)]">
-                Độ tin cậy: {winProb.confidence_level}
-              </span>
-            </div>
-          )}
-
           {/* Reasoning */}
           <div className="bg-[var(--bf-soft)] rounded-[14px] p-3 mb-3">
             <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{winProb.reasoning}</p>
@@ -939,10 +976,10 @@ function CostFooter({ cost, timings }: { cost: CostInfo; timings?: Record<string
   return (
     <div className="bg-[var(--bf-soft)] rounded-[16px] p-3 text-[11px] font-medium text-[var(--bf-ink3)]">
       <button onClick={() => setExpanded(!expanded)} className="flex items-center gap-4 w-full text-left hover:text-[var(--bf-ink)] transition-colors">
-        <span className="inline-flex items-center gap-1"><Zap className="size-3" />{cost.total_calls} calls</span>
-        <span className="inline-flex items-center gap-1"><Hash className="size-3" />{cost.total_tokens.toLocaleString()} tokens</span>
-        <span className="inline-flex items-center gap-1"><DollarSign className="size-3" />${cost.total_cost_usd.toFixed(4)}</span>
-        <span className="inline-flex items-center gap-1"><Clock className="size-3" />{cost.elapsed_s.toFixed(1)}s</span>
+        <span className="inline-flex items-center gap-1"><Zap className="size-3" />{cost.total_calls || 0} calls</span>
+        <span className="inline-flex items-center gap-1"><Hash className="size-3" />{(cost.total_tokens || 0).toLocaleString()} tokens</span>
+        <span className="inline-flex items-center gap-1"><DollarSign className="size-3" />${(cost.total_cost_usd || 0).toFixed(4)}</span>
+        <span className="inline-flex items-center gap-1"><Clock className="size-3" />{(cost.total_duration_s || cost.elapsed_s || 0).toFixed(1)}s</span>
         <ChevronDown className={`size-3 ml-auto transition-transform ${expanded ? "rotate-180" : ""}`} />
       </button>
       {expanded && (
@@ -952,11 +989,11 @@ function CostFooter({ cost, timings }: { cost: CostInfo; timings?: Record<string
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--bf-ink3)]">Chi phí theo model</span>
               <div className="mt-1 space-y-1">
-                {Object.entries(cost.by_model).map(([model, stats]) => (
+                {Object.entries(cost.by_model).map(([model, stats]: [string, any]) => (
                   <div key={model} className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold text-[var(--bf-ink)] min-w-[140px]">{model}</span>
-                    <span>{stats.calls} calls</span>
-                    <span>${stats.cost_usd.toFixed(4)}</span>
+                    <span>{stats?.calls || 0} calls</span>
+                    <span>${(stats?.cost_usd || 0).toFixed(4)}</span>
                   </div>
                 ))}
               </div>

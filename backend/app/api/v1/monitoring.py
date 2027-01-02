@@ -108,6 +108,7 @@ async def get_activity_summary(session: DBSession, admin: AdminUser) -> dict:
 PIPELINE_STEPS = {
     "extract_toc": {"label": "Trích xuất mục lục", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 32000},
     "extract_requirements": {"label": "Trích xuất tiêu chí", "supports": ["gemini"], "default_model": "V Pro", "default_max_tokens": 32000},
+    "classify_requirements": {"label": "Phân loại tiêu chí", "supports": ["smartbot"], "default_model": None, "default_max_tokens": 2000},
     "match_evidence": {"label": "Đối chiếu từng tiêu chí", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 4000},
     "calculate_win": {"label": "Tính xác suất trúng thầu", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 4000},
     "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 4000},
@@ -117,6 +118,7 @@ PIPELINE_STEPS = {
 _step_providers: dict[str, str] = {
     "extract_toc": "smartbot",
     "extract_requirements": "gemini",
+    "classify_requirements": "smartbot",
     "match_evidence": "smartbot",
     "calculate_win": "smartbot",
     "reevaluate": "smartbot",

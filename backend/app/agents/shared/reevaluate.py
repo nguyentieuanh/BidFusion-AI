@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.agents.shared.capability_indexer import index_capabilities, retrieve_evidence
-from app.agents.shared.canonical_taxonomy import classify_requirement, get_allowed_types, is_declaration_only
+from app.agents.shared.canonical_taxonomy import classify_requirement, get_allowed_types
 from app.agents.shared.deterministic_checks import evaluate_financial_requirement, compute_win_probability
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
@@ -47,6 +47,11 @@ def reevaluate_current_tender(
     Called from background thread.
     """
     logger.info(f"[reevaluate_current] tender={tender_id[:8]} req={requirement_id} include_passed={include_passed}")
+
+    # Track cost for this reevaluation
+    from app.agents.shared.cost_tracker import reset_tracker, get_tracker
+    reset_tracker()
+
     engine = _sync_engine()
     try:
         # Re-index Qdrant from DB before re-evaluation
@@ -211,15 +216,13 @@ def _reevaluate_tender(
     to_reevaluate = []
     for i, m in enumerate(matching_results):
         if target_requirement_id:
+            # Targeted: re-evaluate this specific requirement (any status)
             if m.get("requirement_id") == target_requirement_id:
                 to_reevaluate.append((i, m))
-        elif include_passed:
-            to_reevaluate.append((i, m))
         else:
+            # Chỉ re-evaluate Không đạt + Chưa đủ căn cứ — Pass giữ nguyên
             conclusion = m.get("conclusion", "")
-            if conclusion_is_fail(conclusion) or (
-                not conclusion_is_pass(conclusion) and not conclusion_is_fail(conclusion)
-            ):
+            if not conclusion_is_pass(conclusion):
                 to_reevaluate.append((i, m))
 
     if not to_reevaluate:
@@ -236,32 +239,22 @@ def _reevaluate_tender(
         detail["reevaluated"] += 1
         old_conclusion = req.get("conclusion", "")
 
-        # ── Classify with taxonomy ──
+        # Classify → filter Qdrant + context
         canonical_key = req.get("canonical_key") or classify_requirement(req)
         allowed_types = get_allowed_types(canonical_key)
 
-        # ── Skip declaration-only ──
-        if is_declaration_only(canonical_key):
-            continue
-
-        # ── Try deterministic financial check first ──
+        # Financial context (bổ sung cho AI, không thay thế)
+        financial_context = ""
         fin_result = evaluate_financial_requirement(req, financials, canonical_key)
         if fin_result is not None:
-            new_conclusion = fin_result["conclusion"]
-            matching_results[idx].update({
-                "conclusion": new_conclusion,
-                "reasoning": fin_result["reasoning"],
-                "evidence_used": fin_result["evidence_used"],
-                "gap": None if conclusion_is_pass(new_conclusion) else fin_result.get("reasoning"),
-                "reevaluated_at": datetime.now(timezone.utc).isoformat(),
-                "previous_conclusion": old_conclusion,
-                "canonical_key": canonical_key,
-            })
-            changed = True
-            _track_change(detail, req, old_conclusion, new_conclusion, fin_result.get("reasoning", ""))
-            continue
+            financial_context = (
+                f"\n\nKIỂM TRA SỐ HỌC (Python):\n"
+                f"Kết luận: {fin_result['conclusion']}\n"
+                f"Chi tiết: {fin_result['reasoning']}\n"
+                f"Bằng chứng: {', '.join(fin_result.get('evidence_used', []))}"
+            )
 
-        # ── Hybrid retrieval → LLM evaluate ──
+        # Retrieve evidence
         evidence = retrieve_evidence(
             company_id, req_text, top_k=5,
             allowed_types=allowed_types if allowed_types else None,
@@ -280,10 +273,11 @@ def _reevaluate_tender(
             f'TIÊU CHÍ: {req_text}\nLOẠI: {req.get("type", "bắt buộc")}\n'
             f'PHÂN LOẠI: {canonical_key}\n\n'
             f'BẰNG CHỨNG (MỚI CẬP NHẬT):\n{evidence_text}'
+            f'{financial_context}'
         )
 
         try:
-            result = call_llm_json(prompt=prompt, model="V Flash", temperature=0, max_tokens=500, step="reevaluate")
+            result = call_llm_json(prompt=prompt, temperature=0, max_tokens=500, step="reevaluate")
             new_conclusion = result.get("conclusion", "")
 
             matching_results[idx].update({
@@ -294,6 +288,8 @@ def _reevaluate_tender(
                 "reevaluated_at": datetime.now(timezone.utc).isoformat(),
                 "previous_conclusion": old_conclusion,
                 "canonical_key": canonical_key,
+                "concluded_by": "ai",
+                "ai_conclusion": new_conclusion,
             })
             changed = True
             _track_change(detail, req, old_conclusion, new_conclusion, result.get("reasoning", ""))
@@ -351,6 +347,18 @@ def _reevaluate_tender(
 
         analysis["win_probability"] = win_result
 
+        # Accumulate cost from this reevaluation
+        from app.agents.shared.cost_tracker import get_tracker
+        reeval_cost = get_tracker().summary()
+        old_cost = analysis.get("cost", {})
+        analysis["cost"] = {
+            "total_cost_usd": round((old_cost.get("total_cost_usd", 0) or 0) + (reeval_cost.get("total_cost_usd", 0) or 0), 6),
+            "total_calls": (old_cost.get("total_calls", 0) or 0) + (reeval_cost.get("total_calls", 0) or 0),
+            "total_tokens": (old_cost.get("total_tokens", 0) or 0) + (reeval_cost.get("total_tokens", 0) or 0),
+            "total_duration_s": round((old_cost.get("total_duration_s", 0) or 0) + (reeval_cost.get("total_duration_s", 0) or 0), 1),
+            "details": (old_cost.get("details", []) or []) + (reeval_cost.get("details", []) or []),
+        }
+
         # Save
         with Session(engine) as session:
             session.execute(text(
@@ -358,7 +366,7 @@ def _reevaluate_tender(
                 "win_probability = :wp, updated_at = now() "
                 "WHERE id = :tid"
             ), {
-                "a": json.dumps(analysis, ensure_ascii=False),
+                "a": json.dumps(analysis, ensure_ascii=False, default=str),
                 "wp": win_result.get("win_probability"),
                 "tid": tender_id,
             })

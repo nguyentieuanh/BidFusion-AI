@@ -566,22 +566,28 @@ def _deduplicate(items: list[dict], key: str) -> list[dict]:
 
 
 def _postprocess_criteria(criteria: list[dict]) -> list[dict]:
-    """Post-process extracted criteria: classify, filter boilerplate, tag attachments.
+    """Post-process extracted criteria:
 
-    - Remove evaluation_only criteria (phương pháp đánh giá, không phải tiêu chí thật)
-    - Tag criteria that reference external attachments
-    - Add canonical_key to each criterion
+    1. SmartBot LLM classify batch → canonical_key + declaration_only
+    2. Filter evaluation_only (phương pháp đánh giá)
+    3. Tag external attachment references
     """
-    from app.agents.shared.canonical_taxonomy import classify_requirement, is_evaluation_only
+    from app.agents.shared.canonical_taxonomy import classify_requirements_batch, is_evaluation_only
     from app.agents.shared.deterministic_checks import detect_external_attachment
+
+    # Assign temp IDs for LLM classify
+    for i, req in enumerate(criteria):
+        req["id"] = f"TC-{i + 1:03d}"
+
+    # SmartBot batch classify (1 call for all)
+    criteria = classify_requirements_batch(criteria)
 
     filtered = []
     for req in criteria:
         raw = req.get("raw_text", "")
-        canonical_key = classify_requirement(req)
-        req["canonical_key"] = canonical_key
+        canonical_key = req.get("canonical_key", "KHAC")
 
-        # Skip evaluation-only (mô tả phương pháp, không phải tiêu chí)
+        # Skip evaluation-only
         if is_evaluation_only(canonical_key):
             logger.info(f"[postprocess] SKIP evaluation_only: {raw[:60]}...")
             continue
