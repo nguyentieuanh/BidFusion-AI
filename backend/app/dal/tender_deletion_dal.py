@@ -15,14 +15,10 @@ class TenderDeletionDAL(BaseDAL[TenderDeletion]):
     def __init__(self, session: AsyncSession) -> None:
         super().__init__(TenderDeletion, session)
 
-    async def history(self, tender_id: uuid.UUID) -> Sequence[TenderDeletion]:
-        stmt = select(TenderDeletion).where(TenderDeletion.tender_id == tender_id).order_by(
+    async def active(self, tender_id: uuid.UUID) -> Sequence[TenderDeletion]:
+        stmt = select(TenderDeletion).where(TenderDeletion.tender_id == tender_id, *_ACTIVE).order_by(
             TenderDeletion.created_at.desc()
         )
-        return (await self.session.execute(stmt)).scalars().all()
-
-    async def active(self, tender_id: uuid.UUID) -> Sequence[TenderDeletion]:
-        stmt = select(TenderDeletion).where(TenderDeletion.tender_id == tender_id, *_ACTIVE)
         return (await self.session.execute(stmt)).scalars().all()
 
     async def hidden_requirement_ids(self, tender_id: uuid.UUID) -> set[str]:

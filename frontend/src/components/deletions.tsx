@@ -7,7 +7,7 @@ import { AlertTriangle, ChevronDown, ChevronUp, Loader2, RotateCcw, Trash2 } fro
 
 import apiClient from "@/lib/api-client";
 
-export interface Deletion {
+export interface Deletion<TRequirement = unknown, TMatching = unknown, TActivity = unknown> {
   id: string;
   requirement_id: string | null;
   activity_id: string | null;
@@ -15,19 +15,17 @@ export interface Deletion {
   reason: string;
   deleted_by_name: string;
   created_at: string;
-  restored_at: string | null;
-  restored_by_name: string | null;
-  superseded_at: string | null;
+  requirement: TRequirement | null;
+  matching: TMatching | null;
+  activities: TActivity[];
 }
 
 export type DeletionTarget =
   | { kind: "requirement"; requirementId: string }
   | { kind: "activity"; activityId: string; title: string };
 
-export const isActiveDeletion = (d: Deletion): boolean => !d.restored_at && !d.superseded_at;
-
-export function useDeletions(tenderId: string) {
-  return useQuery<Deletion[]>({
+export function useDeletions<TRequirement, TMatching, TActivity>(tenderId: string) {
+  return useQuery<Deletion<TRequirement, TMatching, TActivity>[]>({
     queryKey: ["tender-deletions", tenderId],
     queryFn: async () => (await apiClient.get(`/tenders/${tenderId}/deletions`)).data,
   });
@@ -132,7 +130,7 @@ export function ReanalyzeDialog({ onConfirm, onClose }: { onConfirm: () => void;
   return (
     <Modal title="Bóc tách lại từ đầu?">
       <p className="text-[13px] font-medium text-[var(--bf-ink2)]">
-        Các yêu cầu sẽ được bóc tách mới. Những nội dung bạn đã xoá có thể xuất hiện trở lại. Lịch sử xoá vẫn được giữ.
+        Các yêu cầu sẽ được bóc tách mới. Những nội dung bạn đã xoá có thể xuất hiện trở lại.
       </p>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} className={SECONDARY}>Huỷ</button>
@@ -151,10 +149,15 @@ export function ReanalyzeDialog({ onConfirm, onClose }: { onConfirm: () => void;
   );
 }
 
-const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN");
-
-export function DeletedSection({ tenderId, deletions, canRestore }: { tenderId: string; deletions: Deletion[]; canRestore: boolean }) {
-  const [open, setOpen] = useState(false);
+export function DeletedSection<T extends Deletion>({
+  tenderId, deletions, canRestore, renderContent,
+}: {
+  tenderId: string;
+  deletions: T[];
+  canRestore: boolean;
+  renderContent: (deletion: T) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
   const refresh = useRefreshTender(tenderId);
   const restore = useMutation({
     mutationFn: async (id: string) => apiClient.post(`/tenders/${tenderId}/deletions/${id}/restore`),
@@ -162,23 +165,27 @@ export function DeletedSection({ tenderId, deletions, canRestore }: { tenderId: 
   });
   if (deletions.length === 0) return null;
 
-  const active = deletions.filter(isActiveDeletion);
-  const past = deletions.filter((d) => !isActiveDeletion(d));
   return (
     <div className="mt-[14px] bg-[var(--bf-card)] rounded-[22px] p-5">
       <button type="button" onClick={() => setOpen(!open)} className="w-full flex items-center gap-2 cursor-pointer">
         <Trash2 className="size-4 text-[var(--bf-ink3)]" />
-        <span className="text-[13px] font-bold tracking-wide flex-1 text-left">ĐÃ XOÁ ({active.length})</span>
+        <span className="text-[13px] font-bold tracking-wide flex-1 text-left">ĐÃ XOÁ ({deletions.length})</span>
         {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
       </button>
       {open && (
-        <div className="space-y-2 mt-[14px]">
+        <div className="space-y-3 mt-[14px]">
           {restore.isError && <p role="alert" className="text-[12px] font-semibold text-[var(--bf-redt)]">{errorMessage(restore.error)}</p>}
-          {[...active, ...past].map((d) => (
-            <div key={d.id} className={`rounded-[14px] bg-[var(--bf-soft)] p-3 text-[12px] font-medium ${isActiveDeletion(d) ? "" : "opacity-60"}`}>
-              <div className="flex items-start gap-2">
-                <p className="flex-1 min-w-0 line-clamp-2">{d.label}</p>
-                {canRestore && isActiveDeletion(d) && (
+          {deletions.map((d) => (
+            <div key={d.id} className="rounded-[14px] bg-[var(--bf-soft)] p-3 space-y-2">
+              {renderContent(d)}
+              <div className="flex items-end gap-2 border-t border-[var(--bf-line)] pt-2">
+                <div className="flex-1 min-w-0 text-[12px] font-medium">
+                  <p className="text-[var(--bf-ink2)]">Lý do xoá: {d.reason}</p>
+                  <p className="text-[11px] text-[var(--bf-ink3)] mt-0.5">
+                    {d.deleted_by_name} xoá lúc {new Date(d.created_at).toLocaleString("vi-VN")}
+                  </p>
+                </div>
+                {canRestore && (
                   <button
                     type="button"
                     onClick={() => restore.mutate(d.id)}
@@ -190,12 +197,6 @@ export function DeletedSection({ tenderId, deletions, canRestore }: { tenderId: 
                   </button>
                 )}
               </div>
-              <p className="text-[var(--bf-ink2)] mt-1">Lý do: {d.reason}</p>
-              <p className="text-[11px] text-[var(--bf-ink3)] mt-0.5">
-                {d.deleted_by_name} xoá lúc {formatTime(d.created_at)}
-                {d.restored_at && ` · ${d.restored_by_name} khôi phục lúc ${formatTime(d.restored_at)}`}
-                {d.superseded_at && " · Hết hiệu lực do phân tích lại"}
-              </p>
             </div>
           ))}
         </div>

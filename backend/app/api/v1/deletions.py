@@ -3,9 +3,10 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from app.agents.shared.visibility import refresh_scores
+from app.api.v1.activities import ActivityResponse
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.dal.activity_dal import ActivityDAL
 from app.dal.tender_dal import TenderDAL
@@ -32,6 +33,8 @@ class DeletionCreate(BaseModel):
 
 
 class DeletionResponse(BaseModel):
+    """Mục đang bị xoá, kèm nội dung mà mỗi tab hiển thị."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -41,9 +44,10 @@ class DeletionResponse(BaseModel):
     reason: str
     deleted_by_name: str
     created_at: datetime
-    restored_at: datetime | None
-    restored_by_name: str | None
-    superseded_at: datetime | None
+    # Nội dung nguyên trạng từ kết quả phân tích (tab Bóc tách AI và Đối chiếu)
+    requirement: dict[str, JsonValue] | None = None
+    matching: dict[str, JsonValue] | None = None
+    activities: list[ActivityResponse] = []
 
 
 async def _get_tender(session: DBSession, tender_id: uuid.UUID, user: User) -> Tender:
@@ -68,9 +72,26 @@ async def _apply_visibility(session: DBSession, tender: Tender) -> None:
 async def list_deletions(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
 ) -> list[DeletionResponse]:
-    await _get_tender(session, tender_id, current_user)
-    rows = await TenderDeletionDAL(session).history(tender_id)
-    return [DeletionResponse.model_validate(r) for r in rows]
+    tender = await _get_tender(session, tender_id, current_user)
+    analysis = tender.ai_analysis_result if isinstance(tender.ai_analysis_result, dict) else {}
+    requirements = {r.get("id"): r for r in analysis.get("requirements") or []}
+    matching = {
+        r.get("requirement_id"): r for r in (analysis.get("matching") or {}).get("matching_results") or []
+    }
+    activities = await ActivityDAL(session).get_by_tender(tender_id)
+
+    responses: list[DeletionResponse] = []
+    for row in await TenderDeletionDAL(session).active(tender_id):
+        response = DeletionResponse.model_validate(row)
+        if row.requirement_id:
+            response.requirement = requirements.get(row.requirement_id)
+            response.matching = matching.get(row.requirement_id)
+        response.activities = [
+            ActivityResponse.model_validate(a) for a in activities
+            if a.id == row.activity_id or (row.requirement_id and a.requirement_id == row.requirement_id)
+        ]
+        responses.append(response)
+    return responses
 
 
 @router.post("/{tender_id}/deletions", response_model=DeletionResponse, status_code=201)
@@ -113,21 +134,21 @@ async def create_deletion(
     return DeletionResponse.model_validate(row)
 
 
-@router.post("/{tender_id}/deletions/{deletion_id}/restore", response_model=DeletionResponse)
+@router.post("/{tender_id}/deletions/{deletion_id}/restore", status_code=204)
 async def restore_deletion(
     tender_id: uuid.UUID, deletion_id: uuid.UUID, session: DBSession, admin: AdminUser,
-) -> DeletionResponse:
+) -> None:
     tender = await _get_tender(session, tender_id, admin)
     dal = TenderDeletionDAL(session)
     row = await dal.get_by_id(deletion_id)
     if not row or row.tender_id != tender_id or row.restored_at or row.superseded_at:
         raise NotFoundException("Không có mục để khôi phục")
 
-    row = await dal.update(
+    # Bản ghi được giữ lại trong DB làm nhật ký, chỉ không còn hiển thị
+    await dal.update(
         deletion_id,
         restored_at=datetime.now(timezone.utc),
         restored_by_name=admin.full_name or admin.email,
     )
     await _apply_visibility(session, tender)
     await session.commit()
-    return DeletionResponse.model_validate(row)

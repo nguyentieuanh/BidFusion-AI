@@ -5,8 +5,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import {
-  DeleteButton, DeleteDialog, DeletedSection, ReanalyzeDialog, isActiveDeletion, useDeletions,
-  type DeletionTarget,
+  DeleteButton, DeleteDialog, DeletedSection, ReanalyzeDialog, useDeletions,
+  type Deletion, type DeletionTarget,
 } from "@/components/deletions";
 import apiClient from "@/lib/api-client";
 import {
@@ -485,6 +485,179 @@ function SourceButton({ page, searchText, onClick }: { page: number; searchText?
 /* ------------------------------------------------------------------ */
 /*  Tab: Bóc tách AI                                                   */
 /* ------------------------------------------------------------------ */
+/*  Thân thẻ dùng chung cho mục đang hiển thị và mục đã xoá             */
+/* ------------------------------------------------------------------ */
+
+type TenderTab = "extraction" | "matching" | "activities";
+type SourceClick = (page: number, searchText?: string) => void;
+
+function RequirementBody({ req, onSourceClick, action }: { req: AIRequirement; onSourceClick: SourceClick; action?: React.ReactNode }) {
+  return (
+    <div className="flex-1 min-w-0">
+      {/* Header: ID + type badge + source */}
+      <div className="flex items-center gap-2 flex-wrap mb-1">
+        <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{req.id}</span>
+        {typeBadge(req.type)}
+        {req.source_page > 0 && (
+          <SourceButton page={req.source_page} searchText={req.raw_text} onClick={onSourceClick} />
+        )}
+        {req.source_section && (
+          <span className="text-[11px] font-medium text-[var(--bf-ink3)]">{req.source_section}</span>
+        )}
+        {action}
+      </div>
+      {/* Raw text */}
+      <p className="text-[12.5px] text-[var(--bf-ink2)] leading-relaxed font-medium">{req.raw_text}</p>
+      {/* Parsed params */}
+      {req.parsed_params && Object.keys(req.parsed_params).length > 0 && (
+        <ParsedParamsTags params={req.parsed_params} />
+      )}
+      {/* Max score */}
+      {req.max_score != null && (
+        <span className="inline-flex items-center rounded-full px-2 py-[2px] text-[11px] font-semibold bg-[var(--bf-vibg)] text-[var(--bf-vit)] mt-1.5">
+          Điểm tối đa: {req.max_score}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function MatchingDetails({ mr }: { mr: MatchingResult }) {
+  return (
+    <>
+      {/* Reasoning */}
+      <div className="bg-white/60 rounded-[10px] p-3">
+        <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Lý do đánh giá</p>
+        <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{mr.reasoning}</p>
+      </div>
+
+      {/* Evidence used */}
+      {mr.evidence_used && mr.evidence_used.length > 0 && (
+        <div className="bg-white/60 rounded-[10px] p-3">
+          <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Bằng chứng sử dụng</p>
+          <ul className="space-y-1">
+            {mr.evidence_used.map((ev, i) => (
+              <li key={i} className="text-[12px] text-[var(--bf-ink2)] font-medium flex items-start gap-1.5">
+                <span className="text-[var(--bf-g)] mt-0.5 shrink-0">&bull;</span>
+                <span>{ev}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Gap description */}
+      {mr.gap && (
+        <div className="bg-[var(--bf-redbg)] rounded-[10px] p-3">
+          <p className="text-[11px] font-bold text-[var(--bf-redt)] uppercase tracking-wide mb-1">Thiếu sót / Khoảng trống</p>
+          <p className="text-[12px] text-[var(--bf-redt)] leading-relaxed font-medium">{mr.gap}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ActivityBody({
+  activity, expanded, onSourceClick, action,
+}: {
+  activity: Activity;
+  expanded: boolean;
+  onSourceClick: SourceClick;
+  action?: React.ReactNode;
+}) {
+  const isDone = activity.status.toLowerCase() === "done";
+  return (
+    <>
+      <div className="flex items-center gap-2 flex-wrap mb-0.5">
+        {activity.requirement_id && (
+          <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{activity.requirement_id}</span>
+        )}
+        {priorityBadge(activity.priority)}
+        {activity.source_page != null && activity.source_page > 0 && (
+          <SourceButton page={activity.source_page} searchText={activity.requirement_text || undefined} onClick={onSourceClick} />
+        )}
+        {activity.ai_generated && (
+          <span className="text-[10px] font-bold text-[var(--bf-vit)] bg-[var(--bf-vibg)] rounded-full px-1.5 py-[1px]">AI</span>
+        )}
+        {action}
+      </div>
+      {/* Title — 2 lines collapsed, full when expanded */}
+      <p
+        className={`text-[12.5px] font-medium leading-relaxed ${isDone ? "line-through text-[var(--bf-ink3)]" : "text-[var(--bf-ink)]"}`}
+        style={!expanded ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined}
+      >
+        {activity.title}
+      </p>
+      {/* Description + evidence — always visible */}
+      {activity.description && (
+        <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium mt-1.5">{activity.description}</p>
+      )}
+      {activity.evidence_needed && (
+        <p className="text-[11.5px] text-[var(--bf-ink3)] font-medium mt-1">
+          <span className="font-bold">Hồ sơ:</span> {activity.evidence_needed}
+        </p>
+      )}
+    </>
+  );
+}
+
+type TenderDeletion = Deletion<AIRequirement, MatchingResult, Activity>;
+
+/** Nội dung mục đã xoá, đúng như tab đang mở hiển thị. */
+function DeletedContent({ tab, deletion, onSourceClick }: { tab: TenderTab; deletion: TenderDeletion; onSourceClick: SourceClick }) {
+  if (tab === "extraction") {
+    return deletion.requirement && <RequirementBody req={deletion.requirement} onSourceClick={onSourceClick} />;
+  }
+  if (tab === "matching") {
+    const mr = deletion.matching;
+    return mr && (
+      <div className="space-y-3">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{mr.requirement_id}</span>
+            {conclusionTag(mr.conclusion)}
+            {mr.concluded_by === "user" && (
+              <span className="text-[9px] font-bold rounded-full px-1.5 py-0.5 bg-amber-100 text-amber-700">do User</span>
+            )}
+            {typeBadge(mr.type)}
+            {mr.source_page > 0 && <SourceButton page={mr.source_page} searchText={mr.raw_text} onClick={onSourceClick} />}
+          </div>
+          <p className="text-[12.5px] text-[var(--bf-ink2)] font-medium">{mr.raw_text}</p>
+        </div>
+        <MatchingDetails mr={mr} />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      {deletion.activities.map((activity) => (
+        <div key={activity.id}>
+          <ActivityBody activity={activity} expanded onSourceClick={onSourceClick} />
+          {activity.ai_reasoning && (
+            <div className="bg-[var(--bf-vibg)] rounded-[10px] p-3 mt-2">
+              <p className="text-[11px] font-bold text-[var(--bf-vit)] uppercase tracking-wide mb-1">AI Reasoning</p>
+              <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{activity.ai_reasoning}</p>
+            </div>
+          )}
+          {activity.status.toLowerCase() === "done" && (
+            <p className="text-[12px] font-semibold text-[var(--bf-gd)] mt-2">
+              Đã hoàn thành{activity.completion_note ? `: ${activity.completion_note}` : ""}
+              {activity.attachment_name ? ` (${activity.attachment_name})` : ""}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const hasContentFor = (tab: TenderTab, d: TenderDeletion): boolean => {
+  if (tab === "extraction") return d.requirement !== null;
+  if (tab === "matching") return d.matching !== null;
+  return d.activities.length > 0;
+};
+
+/* ------------------------------------------------------------------ */
 
 function ExtractionTab({
   analysis,
@@ -570,36 +743,13 @@ function ExtractionTab({
             {!isCollapsed && <div className="space-y-2 mt-[14px]">
               {reqs.map((req) => (
                 <div key={req.id} className="rounded-[14px] bg-[var(--bf-soft)] p-3">
-                  <div className="flex items-start gap-3">
-                    <div className="flex-1 min-w-0">
-                      {/* Header: ID + type badge + source */}
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{req.id}</span>
-                        {typeBadge(req.type)}
-                        {req.source_page > 0 && (
-                          <SourceButton page={req.source_page} searchText={req.raw_text} onClick={onSourceClick} />
-                        )}
-                        {req.source_section && (
-                          <span className="text-[11px] font-medium text-[var(--bf-ink3)]">{req.source_section}</span>
-                        )}
-                        {onDelete && (
-                          <DeleteButton className="ml-auto" onClick={() => onDelete({ kind: "requirement", requirementId: req.id })} />
-                        )}
-                      </div>
-                      {/* Raw text */}
-                      <p className="text-[12.5px] text-[var(--bf-ink2)] leading-relaxed font-medium">{req.raw_text}</p>
-                      {/* Parsed params */}
-                      {req.parsed_params && Object.keys(req.parsed_params).length > 0 && (
-                        <ParsedParamsTags params={req.parsed_params} />
-                      )}
-                      {/* Max score */}
-                      {req.max_score != null && (
-                        <span className="inline-flex items-center rounded-full px-2 py-[2px] text-[11px] font-semibold bg-[var(--bf-vibg)] text-[var(--bf-vit)] mt-1.5">
-                          Điểm tối đa: {req.max_score}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  <RequirementBody
+                    req={req}
+                    onSourceClick={onSourceClick}
+                    action={onDelete && (
+                      <DeleteButton className="ml-auto" onClick={() => onDelete({ kind: "requirement", requirementId: req.id })} />
+                    )}
+                  />
                 </div>
               ))}
             </div>}
@@ -903,34 +1053,7 @@ function MatchingTab({
 
                 {isExpanded && (
                   <div className="px-3 pb-3 space-y-3">
-                    {/* Reasoning */}
-                    <div className="bg-white/60 rounded-[10px] p-3">
-                      <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Lý do đánh giá</p>
-                      <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{mr.reasoning}</p>
-                    </div>
-
-                    {/* Evidence used */}
-                    {mr.evidence_used && mr.evidence_used.length > 0 && (
-                      <div className="bg-white/60 rounded-[10px] p-3">
-                        <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Bằng chứng sử dụng</p>
-                        <ul className="space-y-1">
-                          {mr.evidence_used.map((ev, i) => (
-                            <li key={i} className="text-[12px] text-[var(--bf-ink2)] font-medium flex items-start gap-1.5">
-                              <span className="text-[var(--bf-g)] mt-0.5 shrink-0">&bull;</span>
-                              <span>{ev}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {/* Gap description */}
-                    {mr.gap && (
-                      <div className="bg-[var(--bf-redbg)] rounded-[10px] p-3">
-                        <p className="text-[11px] font-bold text-[var(--bf-redt)] uppercase tracking-wide mb-1">Thiếu sót / Khoảng trống</p>
-                        <p className="text-[12px] text-[var(--bf-redt)] leading-relaxed font-medium">{mr.gap}</p>
-                      </div>
-                    )}
+                    <MatchingDetails mr={mr} />
 
                     {/* Per-requirement re-evaluate button — only for non-pass */}
                     {!isPass(mr.conclusion) && (
@@ -1497,18 +1620,11 @@ function ActivitiesTab({
                       </div>
                       {/* Content */}
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                          {activity.requirement_id && (
-                            <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{activity.requirement_id}</span>
-                          )}
-                          {priorityBadge(activity.priority)}
-                          {activity.source_page != null && activity.source_page > 0 && (
-                            <SourceButton page={activity.source_page} searchText={activity.requirement_text || undefined} onClick={onSourceClick} />
-                          )}
-                          {activity.ai_generated && (
-                            <span className="text-[10px] font-bold text-[var(--bf-vit)] bg-[var(--bf-vibg)] rounded-full px-1.5 py-[1px]">AI</span>
-                          )}
-                          {onDelete && (
+                        <ActivityBody
+                          activity={activity}
+                          expanded={isExpanded}
+                          onSourceClick={onSourceClick}
+                          action={onDelete && (
                             <DeleteButton
                               className="ml-auto"
                               onClick={() => onDelete(
@@ -1518,23 +1634,7 @@ function ActivitiesTab({
                               )}
                             />
                           )}
-                        </div>
-                        {/* Title — 2 lines collapsed, full when expanded */}
-                        <p
-                          className={`text-[12.5px] font-medium leading-relaxed ${isDone ? "line-through text-[var(--bf-ink3)]" : "text-[var(--bf-ink)]"}`}
-                          style={!isExpanded ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined}
-                        >
-                          {activity.title}
-                        </p>
-                        {/* Description + evidence — always visible */}
-                        {activity.description && (
-                          <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium mt-1.5">{activity.description}</p>
-                        )}
-                        {activity.evidence_needed && (
-                          <p className="text-[11.5px] text-[var(--bf-ink3)] font-medium mt-1">
-                            <span className="font-bold">Hồ sơ:</span> {activity.evidence_needed}
-                          </p>
-                        )}
+                        />
                       </div>
                       {/* Expand toggle */}
                       <button
@@ -1916,17 +2016,17 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
   const router = useRouter();
   const { token, user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const { data: deletions = [] } = useDeletions(id);
+  const { data: deletions = [] } = useDeletions<AIRequirement, MatchingResult, Activity>(id);
   const [deleteTarget, setDeleteTarget] = useState<DeletionTarget | null>(null);
   const [pendingReanalyze, setPendingReanalyze] = useState<(() => void) | null>(null);
   /* Bóc tách lại đánh số tiêu chí mới, nên cần xác nhận khi đang có tiêu chí bị xoá */
   const confirmReanalyze = (run: () => void) => {
-    if (deletions.some((d) => d.requirement_id && isActiveDeletion(d))) setPendingReanalyze(() => run);
+    if (deletions.some((d) => d.requirement_id)) setPendingReanalyze(() => run);
     else run();
   };
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState("extraction");
+  const [activeTab, setActiveTab] = useState<TenderTab>("extraction");
   const [mounted, setMounted] = useState(false);
   const [pdfPage, setPdfPage] = useState<number | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -2353,7 +2453,8 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             <DeletedSection
               tenderId={id}
               canRestore={isAdmin}
-              deletions={activeTab === "activities" ? deletions : deletions.filter((d) => d.requirement_id)}
+              deletions={deletions.filter((d) => hasContentFor(activeTab, d))}
+              renderContent={(d) => <DeletedContent tab={activeTab} deletion={d} onSourceClick={navigatePdfToPage} />}
             />
           </div>
 
