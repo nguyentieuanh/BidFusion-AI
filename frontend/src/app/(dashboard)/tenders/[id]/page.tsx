@@ -215,7 +215,19 @@ function fmt(val: number | null | undefined): string {
 }
 
 /* Requirement group definitions */
-const GROUP_CONFIG: Record<string, { title: string; icon: React.ReactNode; order: number }> = {
+const REQUIREMENT_GROUPS = ["Tư cách", "Năng lực", "Tài chính", "Kỹ thuật", "Biểu mẫu", "Hợp đồng"] as const;
+type RequirementGroup = (typeof REQUIREMENT_GROUPS)[number];
+type ActivityPriority = "critical" | "high" | "medium" | "low";
+
+interface CreateActivityPayload {
+  title: string;
+  priority: ActivityPriority;
+  requirement_group: RequirementGroup | null;
+}
+
+type GroupConfig = { title: string; icon: React.ReactNode; order: number };
+
+const GROUP_CONFIG: Record<RequirementGroup, GroupConfig> = {
   "Tư cách": { title: "TƯ CÁCH HỢP LỆ", icon: <BookOpen className="size-4" />, order: 0 },
   "Năng lực": { title: "NĂNG LỰC KINH NGHIỆM", icon: <Target className="size-4" />, order: 1 },
   "Tài chính": { title: "NĂNG LỰC TÀI CHÍNH", icon: <DollarSign className="size-4" />, order: 2 },
@@ -225,7 +237,7 @@ const GROUP_CONFIG: Record<string, { title: string; icon: React.ReactNode; order
 };
 
 function getGroupConfig(group: string) {
-  return GROUP_CONFIG[group] || { title: group.toUpperCase(), icon: <FileText className="size-4" />, order: 99 };
+  return (GROUP_CONFIG as Partial<Record<string, GroupConfig>>)[group] || { title: group.toUpperCase(), icon: <FileText className="size-4" />, order: 99 };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1069,8 +1081,8 @@ function ActivitiesTab({
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [newPriority, setNewPriority] = useState("medium");
-  const [newGroup, setNewGroup] = useState("");
+  const [newPriority, setNewPriority] = useState<ActivityPriority>("medium");
+  const [newGroup, setNewGroup] = useState<RequirementGroup | "">("");
 
   /* Completion mode state */
   const [activeMode, setActiveMode] = useState<Record<string, "upload" | "note" | "simple" | null>>({});
@@ -1124,17 +1136,22 @@ function ActivitiesTab({
 
   /* Create manual activity */
   const createMutation = useMutation({
-    mutationFn: async (payload: { title: string; priority: string; requirement_group: string | null }) =>
+    mutationFn: async (payload: CreateActivityPayload) =>
       (await apiClient.post(`/tenders/${tenderId}/activities`, payload)).data,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tender-activities", tenderId] });
       queryClient.invalidateQueries({ queryKey: ["tender-activities-progress", tenderId] });
-      setShowAddForm(false);
-      setNewTitle("");
-      setNewPriority("medium");
-      setNewGroup("");
+      closeAddForm();
     },
   });
+
+  const closeAddForm = () => {
+    setShowAddForm(false);
+    setNewTitle("");
+    setNewPriority("medium");
+    setNewGroup("");
+    createMutation.reset();
+  };
 
   /* Invalidate helper */
   const invalidateActivities = useCallback(() => {
@@ -1222,7 +1239,7 @@ function ActivitiesTab({
     if (!type) return "";
     if (type === "file_upload") return "Đính kèm tài liệu";
     if (type === "note_only") return "Ghi nhận kết quả";
-    if (type === "simple_check") return "Hoàn thành đơn giản";
+    if (type === "simple_check") return "Ghi nhận hoàn thành";
     return type;
   };
 
@@ -1293,7 +1310,7 @@ function ActivitiesTab({
       {/* Action buttons */}
       <div className="flex items-center gap-2">
         <button
-          onClick={() => setShowAddForm(!showAddForm)}
+          onClick={() => (showAddForm ? closeAddForm() : setShowAddForm(true))}
           className="inline-flex items-center gap-1.5 px-3 py-[6px] rounded-full font-semibold text-[12.5px] bg-[var(--bf-card)] text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white transition-all"
         >
           <Plus className="size-3.5" />
@@ -1319,8 +1336,23 @@ function ActivitiesTab({
       {/* Inline add form */}
       {showAddForm && (
         <div className="bg-[var(--bf-card)] rounded-[22px] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <label htmlFor="new-activity-title" className="text-[12px] font-bold">
+              Tiêu đề công việc <span className="text-[var(--bf-redt)]" aria-hidden="true">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={closeAddForm}
+              aria-label="Đóng"
+              className="size-6 rounded-full grid place-items-center text-[var(--bf-ink3)] hover:bg-[var(--bf-soft)] cursor-pointer"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
           <input
+            id="new-activity-title"
             type="text"
+            required
             placeholder="Tiêu đề công việc..."
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
@@ -1329,7 +1361,7 @@ function ActivitiesTab({
           <div className="flex items-center gap-2">
             <select
               value={newPriority}
-              onChange={(e) => setNewPriority(e.target.value)}
+              onChange={(e) => setNewPriority(e.target.value as ActivityPriority)}
               className="rounded-[10px] bg-[var(--bf-soft)] px-3 py-2 text-[12px] font-semibold outline-none"
             >
               <option value="critical">Critical</option>
@@ -1337,20 +1369,24 @@ function ActivitiesTab({
               <option value="medium">Medium</option>
               <option value="low">Low</option>
             </select>
-            <input
-              type="text"
-              placeholder="Nhóm (vd: Tư cách)"
+            <select
               value={newGroup}
-              onChange={(e) => setNewGroup(e.target.value)}
-              className="flex-1 rounded-[10px] bg-[var(--bf-soft)] px-3 py-2 text-[12px] font-medium outline-none focus:ring-2 focus:ring-[var(--bf-g)]"
-            />
+              onChange={(e) => setNewGroup(e.target.value as RequirementGroup | "")}
+              aria-label="Nhóm công việc"
+              className="flex-1 rounded-[10px] bg-[var(--bf-soft)] px-3 py-2 text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[var(--bf-g)]"
+            >
+              <option value="">Khác</option>
+              {REQUIREMENT_GROUPS.map((group) => (
+                <option key={group} value={group}>{group}</option>
+              ))}
+            </select>
             <button
               onClick={() => {
                 if (!newTitle.trim()) return;
                 createMutation.mutate({
                   title: newTitle.trim(),
                   priority: newPriority,
-                  requirement_group: newGroup.trim() || null,
+                  requirement_group: newGroup || null,
                 });
               }}
               disabled={createMutation.isPending || !newTitle.trim()}
@@ -1360,6 +1396,11 @@ function ActivitiesTab({
               Tạo
             </button>
           </div>
+          {createMutation.isError && (
+            <p role="alert" className="text-[12px] font-semibold text-[var(--bf-redt)]">
+              Không thêm được công việc. Vui lòng thử lại.
+            </p>
+          )}
         </div>
       )}
 
@@ -1544,7 +1585,7 @@ function ActivitiesTab({
                                   ) : (
                                     <Check className="size-4 shrink-0" />
                                   )}
-                                  {"Hoàn thành đơn giản"}
+                                  {"Ghi nhận hoàn thành"}
                                 </button>
                               </div>
                             )}

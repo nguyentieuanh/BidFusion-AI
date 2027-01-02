@@ -8,7 +8,7 @@ import uuid
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Query, UploadFile, File
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -17,16 +17,17 @@ from app.core.normalize import conclusion_is_pass
 from app.dal.activity_dal import ActivityDAL
 from app.dal.capability_event_dal import CapabilityEventDAL
 from app.dependencies import CurrentUser, DBSession
+from app.models.tender_activity import ActivityPriority, ActivityType
 
 router = APIRouter()
 
 
 class ActivityCreate(BaseModel):
-    tender_id: uuid.UUID
-    title: str
+    # tender_id lấy từ URL, không nhận trong body
+    title: str = Field(min_length=1)
     description: str | None = None
-    activity_type: str = "manual"
-    priority: str = "medium"
+    activity_type: ActivityType = ActivityType.MANUAL
+    priority: ActivityPriority = ActivityPriority.MEDIUM
     evidence_needed: str | None = None
     assigned_to: uuid.UUID | None = None
     due_date: date | None = None
