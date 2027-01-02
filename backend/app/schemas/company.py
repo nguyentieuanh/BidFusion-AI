@@ -47,6 +47,7 @@ class ContractResponse(BaseModel):
     model_config = {"from_attributes": True}
 
     id: uuid.UUID
+    acceptance_note: str | None = None
     contract_name: str
     contract_number: str | None
     client_name: str | None
@@ -62,6 +63,7 @@ class PersonnelResponse(BaseModel):
     model_config = {"from_attributes": True}
 
     id: uuid.UUID
+    description: str | None = None
     full_name: str
     position: str | None
     certifications: list[str] | None
@@ -75,6 +77,7 @@ class FinancialResponse(BaseModel):
     model_config = {"from_attributes": True}
 
     id: uuid.UUID
+    credit_line: int | None = None
     year: int
     revenue: int | None
     profit: int | None
@@ -88,6 +91,7 @@ class CertificationResponse(BaseModel):
     model_config = {"from_attributes": True}
 
     id: uuid.UUID
+    description: str | None = None
     cert_name: str
     issuer: str | None
     issue_date: date | None
@@ -100,6 +104,7 @@ class PartnerResponse(BaseModel):
     model_config = {"from_attributes": True}
 
     id: uuid.UUID
+    description: str | None = None
     partner_name: str
     partnership_type: str | None
     capability: str | None
