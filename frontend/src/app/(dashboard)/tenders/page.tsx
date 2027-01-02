@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import apiClient from "@/lib/api-client";
+import { FilterSelect } from "@/components/list-controls";
 import {
   Loader2,
   Search,
@@ -12,7 +13,7 @@ import {
   FileText,
   CheckCircle2,
   X,
-  ChevronDown,
+ 
 } from "lucide-react";
 import Link from "next/link";
 import { Paginated } from "@/components/paginated";
@@ -103,30 +104,6 @@ const UPLOADED_OPTIONS: FilterOption[] = [
 
 function matchesOption(options: FilterOption[], value: string, t: TenderItem): boolean {
   return options.find((o) => o.value === value)?.match(t) ?? true;
-}
-
-function FilterSelect({ label, value, options, onChange }: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-[42px] appearance-none rounded-full pl-[16px] pr-[38px] font-medium text-[13px] outline-none cursor-pointer border-[1.5px] bg-[var(--bf-soft)] focus:border-[var(--bf-ink)] ${value ? "border-[var(--bf-ink)]" : "border-transparent"}`}
-      >
-        <option value="">{label}: Tất cả</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 size-[15px] text-[var(--bf-ink3)]" />
-    </div>
-  );
 }
 
 const NO_FILTERS = { status: "", deadline: "", value: "", uploaded: "" };

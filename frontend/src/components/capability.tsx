@@ -5,12 +5,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import apiClient from "@/lib/api-client";
+import { IndustryPicker } from "@/components/industry-picker";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export type CapabilityKind = "contracts" | "personnel" | "financials" | "certifications" | "partners" | "equipment";
 
 /** Mọi trường trong form đều bắt buộc. "money" nhập theo tỷ đồng, lưu theo đồng. "list" nhập cách nhau bằng dấu phẩy. */
-type FieldType = "text" | "number" | "money" | "date" | "textarea" | "bool" | "list" | "select";
+type FieldType = "text" | "number" | "money" | "date" | "textarea" | "bool" | "list" | "select" | "industry";
 
 interface Field {
   key: string;
@@ -105,14 +106,18 @@ export const CAPABILITY: Record<CapabilityKind, { label: string; nameField: stri
 
 const BILLION = 1_000_000_000;
 
-function toInput(field: Field, value: unknown): string {
+type InputValue = string | string[];
+
+function toInput(field: Field, value: unknown): InputValue {
+  if (field.type === "industry") return (value as string[] | null) ?? [];
   if (value == null) return "";
   if (field.type === "money") return String(Number(value) / BILLION);
   if (field.type === "list") return (value as string[]).join(", ");
   return String(value);
 }
 
-function fromInput(field: Field, value: string): unknown {
+function fromInput(field: Field, value: InputValue): unknown {
+  if (Array.isArray(value)) return value;
   if (field.type === "bool") return value === "true";
   const text = value.trim();
   if (!text) return null;
@@ -136,7 +141,7 @@ function EntityForm({ fields, item, submit, refresh, onClose }: {
   refresh: () => void;
   onClose: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
+  const [values, setValues] = useState<Record<string, InputValue>>(() =>
     Object.fromEntries(fields.map((f) => [f.key, toInput(f, item?.[f.key] ?? (f.type === "select" ? f.options?.[0][0] : f.type === "bool" ? false : null))])),
   );
 
@@ -154,10 +159,19 @@ function EntityForm({ fields, item, submit, refresh, onClose }: {
         {fields.map((f) => {
           const common = {
             className: INPUT_CLS,
-            value: values[f.key],
+            value: values[f.key] as string,
             required: true,
             onChange: (e: { target: { value: string } }) => setValues((prev) => ({ ...prev, [f.key]: e.target.value })),
           };
+          if (f.type === "industry") {
+            return (
+              // Không bọc bằng <label>: bấm vào danh sách sẽ bị chuyển thành bấm nút đầu tiên trong nhãn
+              <div key={f.key} className="flex flex-col gap-1 font-semibold text-[13px] sm:col-span-2">
+                <span>{f.label} <span className="text-[var(--bf-red)]" aria-hidden>*</span></span>
+                <IndustryPicker value={values[f.key] as string[]} onChange={(next) => setValues((prev) => ({ ...prev, [f.key]: next }))} />
+              </div>
+            );
+          }
           return (
             <label key={f.key} className={`flex flex-col gap-1 font-semibold text-[13px] ${f.wide ? "sm:col-span-2" : ""}`}>
               <span>{f.label} <span className="text-[var(--bf-red)]" aria-hidden>*</span></span>
@@ -230,7 +244,7 @@ const COMPANY_FIELDS: Field[] = [
   { key: "charter_capital", label: "Vốn điều lệ (tỷ đồng)", type: "money" },
   { key: "established_date", label: "Ngày thành lập", type: "date" },
   { key: "parent_company", label: "Công ty mẹ", wide: true },
-  { key: "industry", label: "Lĩnh vực", type: "list", wide: true },
+  { key: "industry", label: "Lĩnh vực", type: "industry", wide: true },
   { key: "address", label: "Địa chỉ", wide: true },
   { key: "phone", label: "Điện thoại" },
   { key: "email", label: "Email" },

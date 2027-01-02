@@ -29,7 +29,10 @@ import {
 import type { CapabilitySuggestion } from "@/lib/types";
 import { CapabilityDialog, CompanyDialog, BUTTON_PRIMARY, CAPABILITY, CapabilityActions, type CapabilityKind } from "@/components/capability";
 import { Paginated } from "@/components/paginated";
-import { arrange, byText, byValue, SearchBox, SortSelect, type SortOption } from "@/components/list-controls";
+import {
+  applyFilters, arrange, byText, byValue, distinct, FilterSelect, ranges, SearchBox, SortSelect,
+  type FilterDef, type FilterValues, type SortOption,
+} from "@/components/list-controls";
 
 interface CompanyCapability {
   company: {
@@ -196,11 +199,119 @@ const SORTS: { [K in CapabilityKind]: SortOption<Row<K>>[] } = {
   ],
 };
 
+const BILLION = 1_000_000_000;
+const DAY_MS = 86_400_000;
+
+const AVAILABILITY_LABEL: Record<string, string> = { available: "Sẵn sàng", busy: "Đang bận" };
+const CONTRACT_STATUS_LABEL: Record<string, string> = { completed: "Đã nghiệm thu", in_progress: "Đang thực hiện" };
+const CERT_STATUS_LABEL: Record<string, string> = { valid: "Còn hiệu lực", expired: "Hết hạn" };
+
+const daysLeft = (date: string): number => (new Date(date).getTime() - Date.now()) / DAY_MS;
+
+const FILTERS: { [K in CapabilityKind]: FilterDef<Row<K>>[] } = {
+  contracts: [
+    { key: "status", label: "Trạng thái", options: distinct((c) => c.status, (v) => CONTRACT_STATUS_LABEL[v] ?? v) },
+    {
+      key: "value",
+      label: "Giá trị",
+      options: ranges((c) => c.contract_value, [
+        ["Dưới 1 tỷ", 0, BILLION],
+        ["1 – dưới 5 tỷ", BILLION, 5 * BILLION],
+        ["5 – dưới 10 tỷ", 5 * BILLION, 10 * BILLION],
+        ["Từ 10 tỷ", 10 * BILLION, Infinity],
+      ]),
+    },
+    { key: "year", label: "Năm hoàn thành", options: distinct((c) => c.completion_date?.slice(0, 4) ?? null) },
+  ],
+  personnel: [
+    { key: "position", label: "Vị trí", options: distinct((p) => p.position) },
+    {
+      key: "experience",
+      label: "Kinh nghiệm",
+      options: ranges((p) => p.years_experience, [
+        ["Dưới 3 năm", 0, 3],
+        ["3 – dưới 5 năm", 3, 5],
+        ["5 – dưới 10 năm", 5, 10],
+        ["Từ 10 năm", 10, Infinity],
+      ]),
+    },
+    { key: "availability", label: "Trạng thái", options: distinct((p) => p.availability, (v) => AVAILABILITY_LABEL[v] ?? v) },
+  ],
+  financials: [
+    { key: "audited", label: "Kiểm toán", options: distinct((f) => (f.audited ? "Đã kiểm toán" : "Chưa kiểm toán")) },
+    { key: "auditor", label: "Đơn vị", options: distinct((f) => f.auditor) },
+  ],
+  certifications: [
+    { key: "status", label: "Hiệu lực", options: distinct((c) => c.status, (v) => CERT_STATUS_LABEL[v] ?? v) },
+    {
+      key: "expiry",
+      label: "Thời hạn",
+      options: () => [
+        { value: "90d", label: "Hết hạn trong 90 ngày", match: (c) => !!c.expiry_date && daysLeft(c.expiry_date) >= 0 && daysLeft(c.expiry_date) <= 90 },
+        { value: "later", label: "Còn trên 90 ngày", match: (c) => !!c.expiry_date && daysLeft(c.expiry_date) > 90 },
+        { value: "past", label: "Đã quá hạn", match: (c) => !!c.expiry_date && daysLeft(c.expiry_date) < 0 },
+      ],
+    },
+    { key: "issuer", label: "Tổ chức cấp", options: distinct((c) => c.issuer) },
+  ],
+  partners: [
+    { key: "type", label: "Loại quan hệ", options: distinct((p) => p.partnership_type) },
+    { key: "since", label: "Hợp tác từ", options: distinct((p) => p.cooperation_since?.slice(0, 4) ?? null) },
+  ],
+  equipment: [
+    { key: "status", label: "Tình trạng", options: distinct((e) => e.status_label) },
+    {
+      key: "quantity",
+      label: "Số lượng",
+      options: ranges((e) => e.quantity, [
+        ["1", 1, 2],
+        ["2 – 5", 2, 6],
+        ["6 – 20", 6, 21],
+        ["Trên 20", 21, Infinity],
+      ]),
+    },
+  ],
+};
+
+/** Lọc trước rồi tìm kiếm, sắp xếp. Lựa chọn của bộ lọc lấy từ toàn bộ dữ liệu của tab. */
+function view<K extends CapabilityKind>(
+  kind: K,
+  items: Row<K>[],
+  controls: { query: string; sort: string; filters: FilterValues },
+  searchText: (item: Row<K>) => (string | number | null | undefined)[],
+): Row<K>[] {
+  const filtered = applyFilters<Row<K>>(items, FILTERS[kind], controls.filters);
+  return arrange<Row<K>>(filtered, controls.query, searchText, SORTS[kind], controls.sort);
+}
+
+function CapabilityFilters<K extends CapabilityKind>({ kind, items, values, onChange }: {
+  kind: K;
+  items: Row<K>[];
+  values: FilterValues;
+  onChange: (values: FilterValues) => void;
+}) {
+  const filters: FilterDef<Row<K>>[] = FILTERS[kind];
+  return (
+    <>
+      {filters.map((f) => (
+        <FilterSelect
+          key={f.key}
+          label={f.label}
+          value={values[f.key] ?? ""}
+          options={f.options(items)}
+          onChange={(value) => onChange({ ...values, [f.key]: value })}
+        />
+      ))}
+    </>
+  );
+}
+
 export default function CompanyPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("contracts");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("");
+  const [filters, setFilters] = useState<FilterValues>({});
   const [adding, setAdding] = useState(false);
   const [editingCompany, setEditingCompany] = useState(false);
 
@@ -250,14 +361,17 @@ export default function CompanyPage() {
   }
 
   const { company, contracts, personnel, financials, certifications, partners, equipment } = capQuery.data;
+  const controls = { query, sort, filters };
   const shown = {
-    contracts: arrange(contracts, query, (c) => [c.contract_name, c.contract_number, c.client_name], SORTS.contracts, sort),
-    personnel: arrange(personnel, query, (p) => [p.full_name, p.position, p.education, ...(p.certifications ?? [])], SORTS.personnel, sort),
-    financials: arrange(financials, query, (f) => [f.year, f.auditor], SORTS.financials, sort),
-    certifications: arrange(certifications, query, (c) => [c.cert_name, c.issuer, c.scope], SORTS.certifications, sort),
-    partners: arrange(partners, query, (p) => [p.partner_name, p.partnership_type, p.capability], SORTS.partners, sort),
-    equipment: arrange(equipment, query, (e) => [e.equipment_name, e.status_label, e.description], SORTS.equipment, sort),
+    contracts: view("contracts", contracts, controls, (c) => [c.contract_name, c.contract_number, c.client_name]),
+    personnel: view("personnel", personnel, controls, (p) => [p.full_name, p.position, p.education, ...(p.certifications ?? [])]),
+    financials: view("financials", financials, controls, (f) => [f.year, f.auditor]),
+    certifications: view("certifications", certifications, controls, (c) => [c.cert_name, c.issuer, c.scope]),
+    partners: view("partners", partners, controls, (p) => [p.partner_name, p.partnership_type, p.capability]),
+    equipment: view("equipment", equipment, controls, (e) => [e.equipment_name, e.status_label, e.description]),
   };
+  const items = { contracts, personnel, financials, certifications, partners, equipment };
+  const resetKey = query + sort + JSON.stringify(filters);
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -349,6 +463,7 @@ export default function CompanyPage() {
                 setActiveTab(tab.key);
                 setQuery("");
                 setSort("");
+                setFilters({});
               }}
               className={`flex-shrink-0 whitespace-nowrap px-[10px] py-2 rounded-full font-semibold text-[13px] transition-all duration-200 flex items-center gap-1 ${
                 activeTab === tab.key
@@ -376,19 +491,36 @@ export default function CompanyPage() {
       <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
         {activeTab in CAPABILITY && (
           <header className="flex items-center gap-2 mb-[14px] flex-wrap">
+            <CapabilityFilters
+              kind={activeTab as CapabilityKind}
+              items={items[activeTab as CapabilityKind]}
+              values={filters}
+              onChange={setFilters}
+            />
             <SortSelect value={sort} options={SORTS[activeTab as CapabilityKind]} onChange={setSort} />
-            <div className="flex-1" />
-            <SearchBox value={query} placeholder="Tìm kiếm..." onChange={setQuery} />
-            <button type="button" onClick={() => setAdding(true)} className={BUTTON_PRIMARY}>
-              <Plus className="size-4" />
-              Thêm {CAPABILITY[activeTab as CapabilityKind].label}
-            </button>
+            {Object.values(filters).some(Boolean) && (
+              <button
+                type="button"
+                onClick={() => setFilters({})}
+                className="inline-flex items-center gap-1 h-[42px] px-2 font-bold text-[13px] text-[var(--bf-ink3)] hover:text-[var(--bf-ink)] cursor-pointer"
+              >
+                <X className="size-[14px]" />
+                Xoá lọc
+              </button>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <SearchBox value={query} placeholder="Tìm kiếm..." onChange={setQuery} />
+              <button type="button" onClick={() => setAdding(true)} className={BUTTON_PRIMARY}>
+                <Plus className="size-4" />
+                Thêm {CAPABILITY[activeTab as CapabilityKind].label}
+              </button>
+            </div>
             <CapabilityDialog open={adding} onClose={() => setAdding(false)} companyId={company.id} kind={activeTab as CapabilityKind} />
           </header>
         )}
 
         {activeTab === "contracts" && (
-          <Paginated items={shown.contracts} resetKey={query + sort}>
+          <Paginated items={shown.contracts} resetKey={resetKey}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -433,7 +565,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "personnel" && (
-          <Paginated items={shown.personnel} resetKey={query + sort}>
+          <Paginated items={shown.personnel} resetKey={resetKey}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -487,7 +619,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "financials" && (
-          <Paginated items={shown.financials} resetKey={query + sort}>
+          <Paginated items={shown.financials} resetKey={resetKey}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -550,7 +682,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "partners" && (
-          <Paginated items={shown.partners} resetKey={query + sort}>
+          <Paginated items={shown.partners} resetKey={resetKey}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -591,7 +723,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "equipment" && (
-          <Paginated items={shown.equipment} resetKey={query + sort}>
+          <Paginated items={shown.equipment} resetKey={resetKey}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
