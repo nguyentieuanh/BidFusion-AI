@@ -12,10 +12,12 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
+from app.agents.shared.visibility import visible_results
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.normalize import conclusion_is_pass
 from app.dal.activity_dal import ActivityDAL
 from app.dal.capability_event_dal import CapabilityEventDAL
+from app.dal.tender_deletion_dal import TenderDeletionDAL
 from app.dependencies import CurrentUser, DBSession
 from app.models.tender_activity import ActivityPriority, ActivityType
 
@@ -93,7 +95,7 @@ async def list_activities(
     status: str | None = Query(None),
 ) -> list[ActivityResponse]:
     dal = ActivityDAL(session)
-    activities = await dal.get_by_tender(tender_id)
+    activities = await dal.get_visible_by_tender(tender_id)
     if status:
         s = status.upper()
         activities = [a for a in activities if (a.status or "").upper() == s]
@@ -104,22 +106,23 @@ async def list_activities(
 async def get_progress(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
 ) -> ProgressResponse:
-    dal = ActivityDAL(session)
-    counts = await dal.count_by_status(tender_id)
-    total = counts["total"]
-    done = counts["done"]
+    activities = await ActivityDAL(session).get_visible_by_tender(tender_id)
+    by_status: dict[str, int] = {}
+    for activity in activities:
+        key = (activity.status or "").upper()
+        by_status[key] = by_status.get(key, 0) + 1
+    finished = [a for a in activities if (a.status or "").upper() in ("DONE", "SKIPPED")]
+    total, done = len(activities), len(finished)
 
     # Weighted progress: bắt buộc (weight=3) counts more
-    activities = await dal.get_by_tender(tender_id)
     total_weight = sum(a.weight for a in activities) or 1
-    done_weight = sum(a.weight for a in activities if (a.status or "").upper() in ("DONE", "SKIPPED"))
-    weighted = done_weight / total_weight * 100
+    weighted = sum(a.weight for a in finished) / total_weight * 100
 
     return ProgressResponse(
-        total=total, done=done, pending=counts["pending"],
+        total=total, done=done, pending=total - done,
         progress_percent=round(done / total * 100, 1) if total else 0,
         weighted_progress=round(weighted, 1),
-        by_status=counts["by_status"],
+        by_status=by_status,
     )
 
 
@@ -172,19 +175,6 @@ async def update_activity(
     return ActivityResponse.model_validate(activity)
 
 
-@router.delete("/{tender_id}/activities/{activity_id}")
-async def delete_activity(
-    tender_id: uuid.UUID, activity_id: uuid.UUID,
-    session: DBSession, current_user: CurrentUser,
-) -> dict:
-    dal = ActivityDAL(session)
-    deleted = await dal.delete(activity_id)
-    if not deleted:
-        raise NotFoundException("Activity không tồn tại")
-    await session.commit()
-    return {"message": "Đã xóa"}
-
-
 @router.post("/{tender_id}/activities/generate", response_model=list[ActivityResponse])
 async def generate_activities(
     tender_id: uuid.UUID, session: DBSession, current_user: CurrentUser,
@@ -207,11 +197,12 @@ async def generate_activities(
 
     # Delete old AI-generated activities
     dal = ActivityDAL(session)
-    await dal.delete_ai_generated(tender_id)
+    hidden = await TenderDeletionDAL(session).hidden_requirement_ids(tender_id)
+    await dal.delete_ai_generated(tender_id, keep_requirements=hidden)
 
     # Generate new activities from gaps/failures
     activities = []
-    for mr in matching_results:
+    for mr in visible_results(matching_results, hidden):
         conclusion = mr.get("conclusion", "")
         if conclusion_is_pass(conclusion):
             continue  # Skip passed — no action needed

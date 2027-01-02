@@ -168,10 +168,9 @@ def node_calculate_win(state: VerifyState) -> dict:
         matching_results = state.get("matching_results", [])
         req_lines = []
         for m in matching_results:
-            rid = m.get("requirement_id", "?")
             conclusion = m.get("conclusion", "?")
             rtext = (m.get("raw_text") or "")[:80]
-            req_lines.append(f"- {rid} ({m.get('type') or 'bắt buộc'}): {conclusion} — {rtext}")
+            req_lines.append(f"- ({m.get('type') or 'bắt buộc'}) {conclusion} — {rtext}")
         req_summary = "\n".join(req_lines)
 
         gaps = [m for m in matching_results if m.get("gap")]

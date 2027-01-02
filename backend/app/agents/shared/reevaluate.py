@@ -22,7 +22,8 @@ from app.agents.shared.deterministic_checks import evaluate_financial_requiremen
 from app.agents.shared.eligibility_prompt import ELIGIBILITY_INSTRUCTION
 from app.agents.shared.eligibility_score import compute_eligibility
 from app.agents.shared.llm_client import call_llm_json
-from app.core.normalize import conclusion_is_pass, conclusion_is_fail
+from app.agents.shared.visibility import refresh_scores, visible_results
+from app.core.normalize import conclusion_is_pass
 
 logger = logging.getLogger(__name__)
 
@@ -230,6 +231,13 @@ def _reevaluate_tender(
     financials = (capabilities or {}).get("financials", [])
     today_iso = date.today().isoformat()
 
+    # Tiêu chí đã xoá mềm: không chấm lại, không tính vào số liệu và mô tả
+    with Session(engine) as session:
+        hidden = {row[0] for row in session.execute(text(
+            "SELECT requirement_id FROM tender_deletions WHERE tender_id = :id "
+            "AND requirement_id IS NOT NULL AND restored_at IS NULL AND superseded_at IS NULL"
+        ), {"id": tender_id})}
+
     # Filter requirements to re-evaluate
     to_reevaluate = []
     for i, m in enumerate(matching_results):
@@ -243,6 +251,7 @@ def _reevaluate_tender(
             if not conclusion_is_pass(conclusion):
                 to_reevaluate.append((i, m))
 
+    to_reevaluate = [(i, m) for i, m in to_reevaluate if m.get("requirement_id") not in hidden]
     if not to_reevaluate:
         return detail
 
@@ -316,33 +325,28 @@ def _reevaluate_tender(
             logger.warning(f"[reevaluate] LLM error for req {req.get('requirement_id')}: {e}")
 
     if changed:
-        # Recount
-        passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
-        failed = sum(1 for m in matching_results if conclusion_is_fail(m.get("conclusion")))
-        total = len(matching_results)
-        gaps = sum(1 for m in matching_results if m.get("gap"))
-
+        # Recount (chỉ trên tiêu chí còn hiệu lực)
         analysis["matching"]["matching_results"] = matching_results
-        analysis["matching"]["summary"] = {
-            "total": total, "passed": passed, "failed": failed,
-            "insufficient": total - passed - failed, "gaps": gaps,
-        }
+        refresh_scores(analysis, hidden)
+        active = visible_results(matching_results, hidden)
+        passed = analysis["matching"]["summary"]["passed"]
+        failed = analysis["matching"]["summary"]["failed"]
+        total = len(active)
         analysis["matching"]["last_reevaluated_at"] = datetime.now(timezone.utc).isoformat()
 
         # LLM win probability (SmartBot via step config)
         try:
             req_lines = []
-            for m in matching_results:
-                rid = m.get("requirement_id", "?")
+            for m in active:
                 conclusion = m.get("conclusion", "?")
                 rtext = (m.get("raw_text") or "")[:80]
                 upgraded = ""
                 if m.get("previous_conclusion"):
                     upgraded = f" [MỚI CẬP NHẬT: trước={m['previous_conclusion']}]"
-                req_lines.append(f"- {rid} ({m.get('type') or 'bắt buộc'}): {conclusion}{upgraded} — {rtext}")
+                req_lines.append(f"- ({m.get('type') or 'bắt buộc'}) {conclusion}{upgraded} — {rtext}")
 
             remaining_gaps = [
-                m.get("gap", "") for m in matching_results
+                m.get("gap", "") for m in active
                 if m.get("gap") and not conclusion_is_pass(m.get("conclusion", ""))
             ]
 
@@ -362,9 +366,10 @@ def _reevaluate_tender(
             logger.warning(f"[reevaluate] Eligibility description LLM failed: {e}")
             win_result = {"reasoning": f"Đạt {passed}/{total} tiêu chí."}
 
-        win_result.update(compute_eligibility(matching_results))
+        win_result.update(compute_eligibility(active))
 
         analysis["win_probability"] = win_result
+        analysis.pop("description_stale", None)
 
         # Accumulate cost from this reevaluation
         from app.agents.shared.cost_tracker import get_tracker

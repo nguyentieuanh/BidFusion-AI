@@ -9,6 +9,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.capability_items import router as capability_items_router
 from app.api.v1.capability_suggestions import router as suggestions_router
 from app.api.v1.companies import router as companies_router
+from app.api.v1.deletions import router as deletions_router
 from app.api.v1.tenders import router as tenders_router
 from app.api.v1.users import router as users_router
 
@@ -18,6 +19,7 @@ v1_router.include_router(auth_router, prefix="/auth", tags=["auth"])
 v1_router.include_router(users_router, prefix="/users", tags=["users"])
 v1_router.include_router(tenders_router, prefix="/tenders", tags=["tenders"])
 v1_router.include_router(activities_router, prefix="/tenders", tags=["activities"])
+v1_router.include_router(deletions_router, prefix="/tenders", tags=["deletions"])
 v1_router.include_router(analyze_router, prefix="/tenders", tags=["analysis"])
 v1_router.include_router(companies_router, prefix="/companies", tags=["companies"])
 v1_router.include_router(capability_items_router, prefix="/companies", tags=["companies"])

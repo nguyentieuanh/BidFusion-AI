@@ -27,6 +27,7 @@ from app.models.requirement import ExtractedRequirement
 from app.models.role import Role
 from app.models.tender import Tender, TenderDocument, TenderStatus
 from app.models.tender_cost import TenderCost
+from app.models.tender_deletion import TenderDeletion
 from app.models.tender_result import TenderResult
 from app.models.unit_price import UnitPrice
 from app.models.user import User
@@ -70,4 +71,5 @@ __all__ = [
     "CapabilityEvent",
     "CapabilitySuggestion",
     "DocumentExtraction",
+    "TenderDeletion",
 ]

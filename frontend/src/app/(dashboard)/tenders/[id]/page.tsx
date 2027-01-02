@@ -4,6 +4,10 @@ import { use, useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  DeleteButton, DeleteDialog, DeletedSection, ReanalyzeDialog, isActiveDeletion, useDeletions,
+  type DeletionTarget,
+} from "@/components/deletions";
 import apiClient from "@/lib/api-client";
 import {
   normalize,
@@ -148,6 +152,7 @@ interface CostInfo {
 
 interface AIAnalysis {
   status?: string;
+  description_stale?: boolean;
   errors?: string[];
   requirements?: AIRequirement[];
   node_timings?: Record<string, number>;
@@ -484,9 +489,11 @@ function SourceButton({ page, searchText, onClick }: { page: number; searchText?
 function ExtractionTab({
   analysis,
   onSourceClick,
+  onDelete,
 }: {
   analysis: AIAnalysis | null;
   onSourceClick: (page: number, searchText?: string) => void;
+  onDelete?: (target: DeletionTarget) => void;
 }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const requirements = analysis?.requirements || [];
@@ -575,6 +582,9 @@ function ExtractionTab({
                         {req.source_section && (
                           <span className="text-[11px] font-medium text-[var(--bf-ink3)]">{req.source_section}</span>
                         )}
+                        {onDelete && (
+                          <DeleteButton className="ml-auto" onClick={() => onDelete({ kind: "requirement", requirementId: req.id })} />
+                        )}
                       </div>
                       {/* Raw text */}
                       <p className="text-[12.5px] text-[var(--bf-ink2)] leading-relaxed font-medium">{req.raw_text}</p>
@@ -608,10 +618,14 @@ function MatchingTab({
   analysis,
   onSourceClick,
   tenderId,
+  onDelete,
+  confirmReanalyze,
 }: {
   analysis: AIAnalysis | null;
   onSourceClick: (page: number, searchText?: string) => void;
   tenderId: string;
+  onDelete?: (target: DeletionTarget) => void;
+  confirmReanalyze: (run: () => void) => void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -754,7 +768,7 @@ function MatchingTab({
           {/* Reevaluate + Force refresh buttons */}
           <div className="flex justify-end gap-2 mt-3 pt-3 border-t border-[var(--bf-line)]">
             <button
-              onClick={() => forceRefreshMutation.mutate()}
+              onClick={() => confirmReanalyze(() => forceRefreshMutation.mutate())}
               disabled={isForceRefreshing || isReevaluating || forceRefreshMutation.isPending}
               title="Bóc tách lại PDF, không chạy lại đối chiếu"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-bg3)] text-[var(--bf-t2)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
@@ -844,9 +858,10 @@ function MatchingTab({
             const isExpanded = expandedId === mr.requirement_id;
             return (
               <div key={mr.requirement_id} className="rounded-[14px] bg-[var(--bf-soft)] overflow-hidden">
+                <div className="flex items-start">
                 <button
                   onClick={() => setExpandedId(isExpanded ? null : mr.requirement_id)}
-                  className="w-full flex items-center gap-3 p-3 text-left hover:bg-white/40 transition-colors"
+                  className="flex-1 min-w-0 flex items-center gap-3 p-3 text-left hover:bg-white/40 transition-colors"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -881,6 +896,10 @@ function MatchingTab({
                   </div>
                   {isExpanded ? <ChevronUp className="size-4 text-[var(--bf-ink3)] shrink-0" /> : <ChevronDown className="size-4 text-[var(--bf-ink3)] shrink-0" />}
                 </button>
+                {onDelete && (
+                  <DeleteButton className="mt-2.5 mr-2" onClick={() => onDelete({ kind: "requirement", requirementId: mr.requirement_id })} />
+                )}
+                </div>
 
                 {isExpanded && (
                   <div className="px-3 pb-3 space-y-3">
@@ -957,6 +976,9 @@ function MatchingTab({
           {/* Reasoning */}
           <div className="bg-[var(--bf-soft)] rounded-[14px] p-3 mb-3">
             <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{winProb.reasoning}</p>
+            {analysis?.description_stale && (
+              <p className="text-[11px] italic text-[var(--bf-ink3)] mt-2">Mô tả chưa cập nhật</p>
+            )}
           </div>
 
           {/* Strengths */}
@@ -1093,8 +1115,10 @@ function priorityBadge(priority: string) {
 function ActivitiesTab({
   tenderId,
   onSourceClick,
+  onDelete,
 }: {
   tenderId: string;
+  onDelete?: (target: DeletionTarget) => void;
   onSourceClick: (page: number, searchText?: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -1483,6 +1507,16 @@ function ActivitiesTab({
                           )}
                           {activity.ai_generated && (
                             <span className="text-[10px] font-bold text-[var(--bf-vit)] bg-[var(--bf-vibg)] rounded-full px-1.5 py-[1px]">AI</span>
+                          )}
+                          {onDelete && (
+                            <DeleteButton
+                              className="ml-auto"
+                              onClick={() => onDelete(
+                                activity.requirement_id
+                                  ? { kind: "requirement", requirementId: activity.requirement_id }
+                                  : { kind: "activity", activityId: activity.id, title: activity.title },
+                              )}
+                            />
                           )}
                         </div>
                         {/* Title — 2 lines collapsed, full when expanded */}
@@ -1880,7 +1914,16 @@ function ActivitiesTab({
 export default function TenderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const { data: deletions = [] } = useDeletions(id);
+  const [deleteTarget, setDeleteTarget] = useState<DeletionTarget | null>(null);
+  const [pendingReanalyze, setPendingReanalyze] = useState<(() => void) | null>(null);
+  /* Bóc tách lại đánh số tiêu chí mới, nên cần xác nhận khi đang có tiêu chí bị xoá */
+  const confirmReanalyze = (run: () => void) => {
+    if (deletions.some((d) => d.requirement_id && isActiveDeletion(d))) setPendingReanalyze(() => run);
+    else run();
+  };
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState("extraction");
@@ -2111,7 +2154,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => analyzeMutation.mutate()}
+            onClick={() => confirmReanalyze(() => analyzeMutation.mutate())}
             disabled={isAnalyzing}
             className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all duration-200 active:scale-[0.96] disabled:opacity-60"
           >
@@ -2131,6 +2174,9 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
           <p>Gói thầu đã đóng thầu lúc {new Date(tender.submission_deadline).toLocaleString("vi-VN")}.</p>
         </div>
       )}
+
+      {deleteTarget && <DeleteDialog tenderId={id} target={deleteTarget} onClose={() => setDeleteTarget(null)} />}
+      {pendingReanalyze && <ReanalyzeDialog onConfirm={pendingReanalyze} onClose={() => setPendingReanalyze(null)} />}
 
       {/* Edit tender info modal */}
       {editOpen && (
@@ -2282,6 +2328,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             {activeTab === "extraction" && (
               <ExtractionTab
                 analysis={analysis}
+                onDelete={isAdmin ? setDeleteTarget : undefined}
                 onSourceClick={navigatePdfToPage}
               />
             )}
@@ -2289,6 +2336,8 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             {activeTab === "matching" && (
               <MatchingTab
                 analysis={analysis}
+                onDelete={isAdmin ? setDeleteTarget : undefined}
+                confirmReanalyze={confirmReanalyze}
                 onSourceClick={navigatePdfToPage}
                 tenderId={id}
               />
@@ -2297,9 +2346,15 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             {activeTab === "activities" && (
               <ActivitiesTab
                 tenderId={id}
+                onDelete={isAdmin ? setDeleteTarget : undefined}
                 onSourceClick={navigatePdfToPage}
               />
             )}
+            <DeletedSection
+              tenderId={id}
+              canRestore={isAdmin}
+              deletions={activeTab === "activities" ? deletions : deletions.filter((d) => d.requirement_id)}
+            />
           </div>
 
           {/* Cost footer */}

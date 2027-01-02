@@ -15,6 +15,8 @@ from fastapi import APIRouter
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from app.agents.shared.visibility import refresh_scores, visible_analysis
+from app.dal.tender_deletion_dal import TenderDeletionDAL
 from app.config import settings
 from app.core.exceptions import NotFoundException
 from app.core.storage import minio_client
@@ -263,6 +265,9 @@ async def analyze_tender(
     if tender.status and tender.status.lower() == "analyzing":
         return {"message": "Gói thầu đang được phân tích", "tender_id": str(tender_id), "status": "analyzing"}
 
+    # Bóc tách lại đánh số tiêu chí mới, nên dấu xoá theo tiêu chí hết hiệu lực (lịch sử vẫn giữ)
+    await TenderDeletionDAL(session).supersede_requirements(tender_id)
+
     # Reset old AI-generated activities when re-analyzing
     # Must delete capability_events referencing activities first (FK constraint)
     from sqlalchemy import text as sa_text
@@ -321,7 +326,9 @@ async def get_analysis(
         "status": tender.status,
         "win_probability": tender.win_probability,
         "win_probability_basis": tender.win_probability_basis,
-        "analysis": tender.ai_analysis_result,
+        "analysis": visible_analysis(
+            tender.ai_analysis_result, await TenderDeletionDAL(session).hidden_requirement_ids(tender_id),
+        ) if isinstance(tender.ai_analysis_result, dict) else tender.ai_analysis_result,
     }
 
 
@@ -470,21 +477,8 @@ async def override_requirement_conclusion(
         raise NotFoundException(f"Tiêu chí {requirement_id} không tồn tại")
 
     # Recalc summary
-    from app.core.normalize import conclusion_is_pass, conclusion_is_fail
-    passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
-    failed = sum(1 for m in matching_results if conclusion_is_fail(m.get("conclusion")))
-    total = len(matching_results)
-    gaps = sum(1 for m in matching_results if m.get("gap"))
-
     analysis["matching"]["matching_results"] = matching_results
-    analysis["matching"]["summary"] = {
-        "total": total, "passed": passed, "failed": failed,
-        "insufficient": total - passed - failed, "gaps": gaps,
-    }
-
-    from app.agents.shared.eligibility_score import compute_eligibility
-    eligibility = compute_eligibility(matching_results)
-    analysis["win_probability"] = {**(analysis.get("win_probability") or {}), **eligibility}
+    percent = refresh_scores(analysis, await TenderDeletionDAL(session).hidden_requirement_ids(tender_id))
 
     # Save
     import json
@@ -493,7 +487,7 @@ async def override_requirement_conclusion(
         "UPDATE tenders SET ai_analysis_result = :a, win_probability = :wp, updated_at = now() WHERE id = :id"
     ), {
         "a": json.dumps(analysis, ensure_ascii=False, default=str),
-        "wp": eligibility["win_probability"], "id": str(tender_id),
+        "wp": percent, "id": str(tender_id),
     })
     await session.commit()
 

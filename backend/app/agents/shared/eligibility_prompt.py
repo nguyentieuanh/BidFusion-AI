@@ -11,6 +11,7 @@ ELIGIBILITY_INSTRUCTION: Final = (
     "3. Kết luận: \"Đủ điều kiện dự thầu\" chỉ khi mọi tiêu chí bắt buộc đều Đạt, ngược lại là "
     "\"Chưa đủ điều kiện dự thầu\" kèm việc cần bổ sung trước thời điểm đóng thầu.\n"
     "\"strengths\" và \"weaknesses\" cũng theo các quy tắc trên.\n"
+    "KHÔNG dẫn mã tiêu chí (như TC-001) ở bất kỳ trường nào; gọi tiêu chí bằng tên ngắn gọn.\n"
     "Chỉ dùng số liệu được cung cấp, văn phong trung tính, không dùng từ như \"fatal\".\n"
     "Trả JSON thuần:\n"
     "{\"confidence_level\":\"high|medium|low\","

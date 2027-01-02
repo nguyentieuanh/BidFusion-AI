@@ -88,7 +88,12 @@ async def get_activity_summary(session: DBSession, admin: AdminUser) -> dict:
             count(*) FILTER (WHERE status = 'IN_PROGRESS') as in_progress,
             count(*) FILTER (WHERE status = 'BLOCKED') as blocked,
             count(DISTINCT tender_id) as tenders_with_activities
-        FROM tender_activities
+        FROM tender_activities a
+        WHERE NOT EXISTS (
+            SELECT 1 FROM tender_deletions d
+            WHERE d.restored_at IS NULL AND d.superseded_at IS NULL AND d.tender_id = a.tender_id
+              AND (d.activity_id = a.id OR d.requirement_id = a.requirement_id)
+        )
     """))
     row = result.fetchone()
     if not row:
