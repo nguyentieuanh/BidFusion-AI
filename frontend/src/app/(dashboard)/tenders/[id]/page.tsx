@@ -119,8 +119,13 @@ interface MatchingSummary {
   gaps: number;
 }
 
+type EligibilityStatus = "eligible" | "needs_documents" | "not_eligible";
+
 interface WinProbability {
   win_probability: number;
+  eligibility_status?: EligibilityStatus | null;
+  failed_mandatory?: number;
+  insufficient_mandatory?: number;
   confidence_level: string;
   strengths: string[];
   weaknesses: string[];
@@ -255,6 +260,19 @@ function statusTag(status: string) {
 /* ------------------------------------------------------------------ */
 /*  Conclusion tag                                                     */
 /* ------------------------------------------------------------------ */
+
+function eligibilityLabel(result: WinProbability | undefined): string | null {
+  switch (result?.eligibility_status) {
+    case "eligible":
+      return "Đủ điều kiện dự thầu";
+    case "needs_documents":
+      return `Cần bổ sung hồ sơ (${result.insufficient_mandatory} tiêu chí bắt buộc chưa đủ căn cứ)`;
+    case "not_eligible":
+      return `Không đủ điều kiện (${result.failed_mandatory} tiêu chí bắt buộc không đạt)`;
+    default:
+      return null;
+  }
+}
 
 function conclusionTag(conclusion: string) {
   if (isPass(conclusion)) {
@@ -932,6 +950,9 @@ function MatchingTab({
           <div className="flex items-center justify-center mb-4">
             <WinRing probability={winProb.win_probability} />
           </div>
+          {eligibilityLabel(winProb) && (
+            <p className="text-center text-[13px] font-bold mb-3">{eligibilityLabel(winProb)}</p>
+          )}
 
           {/* Reasoning */}
           <div className="bg-[var(--bf-soft)] rounded-[14px] p-3 mb-3">
@@ -2079,6 +2100,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
                 <span>&middot;</span>
                 <span className="font-bold text-[var(--bf-g)]">
                   {Math.round(analysisData.win_probability * 100)}% điều kiện dự thầu
+                  {eligibilityLabel(analysis?.win_probability) && ` · ${eligibilityLabel(analysis?.win_probability)}`}
                 </span>
               </>
             )}

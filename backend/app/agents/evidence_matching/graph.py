@@ -23,6 +23,7 @@ from app.agents.shared.deterministic_checks import (
     evaluate_financial_requirement, detect_external_attachment,
 )
 from app.agents.shared.eligibility_prompt import ELIGIBILITY_INSTRUCTION
+from app.agents.shared.eligibility_score import compute_eligibility
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
 
@@ -157,7 +158,7 @@ def node_match_evidence(state: VerifyState) -> dict:
 
 
 def node_calculate_win(state: VerifyState) -> dict:
-    """LLM estimates win probability with full context."""
+    """LLM viết mô tả; tỷ lệ đáp ứng điều kiện được tính bằng công thức."""
     import json
     summary = state.get("matching_summary", {})
     logger.info("[verify/calculate_win]")
@@ -189,8 +190,9 @@ def node_calculate_win(state: VerifyState) -> dict:
             temperature=0,
         )
     except Exception as e:
-        win_result = {"win_probability": None, "reasoning": str(e)}
+        win_result = {"reasoning": str(e)}
 
+    win_result.update(compute_eligibility(state.get("matching_results", [])))
     logger.info(f"[verify/calculate_win] win={win_result.get('win_probability')}")
     return {
         "win_probability": win_result,

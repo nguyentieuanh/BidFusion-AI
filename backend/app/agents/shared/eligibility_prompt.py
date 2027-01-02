@@ -11,9 +11,8 @@ ELIGIBILITY_INSTRUCTION: Final = (
     "3. Kết luận: \"Đủ điều kiện dự thầu\" chỉ khi mọi tiêu chí bắt buộc đều Đạt, ngược lại là "
     "\"Chưa đủ điều kiện dự thầu\" kèm việc cần bổ sung trước thời điểm đóng thầu.\n"
     "\"strengths\" và \"weaknesses\" cũng theo các quy tắc trên.\n"
-    "\"win_probability\" là mức độ đáp ứng điều kiện dự thầu (0.0-1.0).\n"
     "Chỉ dùng số liệu được cung cấp, văn phong trung tính, không dùng từ như \"fatal\".\n"
     "Trả JSON thuần:\n"
-    "{\"win_probability\":0.0-1.0,\"confidence_level\":\"high|medium|low\","
+    "{\"confidence_level\":\"high|medium|low\","
     "\"strengths\":[\"...\"],\"weaknesses\":[\"...\"],\"reasoning\":\"...\"}\n\n"
 )

@@ -3,7 +3,7 @@ Cascade re-evaluation: khi HSNL thay đổi → re-evaluate các tiêu chí
 FAILED/INSUFFICIENT ở tất cả gói thầu đang mở của company.
 
 v2.1: Re-index Qdrant trước khi đánh giá lại, dùng canonical_taxonomy +
-      deterministic_checks + compute_win_probability. Hỗ trợ include_passed.
+      deterministic_checks + compute_eligibility. Hỗ trợ include_passed.
 
 Chạy trong background thread (sync SQLAlchemy).
 """
@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.agents.shared.capability_indexer import index_capabilities, retrieve_evidence
 from app.agents.shared.canonical_taxonomy import classify_requirement, get_allowed_types
-from app.agents.shared.deterministic_checks import evaluate_financial_requirement, compute_win_probability
+from app.agents.shared.deterministic_checks import evaluate_financial_requirement
 from app.agents.shared.eligibility_prompt import ELIGIBILITY_INSTRUCTION
+from app.agents.shared.eligibility_score import compute_eligibility
 from app.agents.shared.llm_client import call_llm_json
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
 
@@ -358,8 +359,10 @@ def _reevaluate_tender(
                 temperature=0,
             )
         except Exception as e:
-            logger.warning(f"[reevaluate] Win probability LLM failed, using deterministic: {e}")
-            win_result = compute_win_probability(matching_results, requirements)
+            logger.warning(f"[reevaluate] Eligibility description LLM failed: {e}")
+            win_result = {"reasoning": f"Đạt {passed}/{total} tiêu chí."}
+
+        win_result.update(compute_eligibility(matching_results))
 
         analysis["win_probability"] = win_result
 

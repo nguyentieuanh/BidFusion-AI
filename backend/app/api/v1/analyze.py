@@ -482,12 +482,19 @@ async def override_requirement_conclusion(
         "insufficient": total - passed - failed, "gaps": gaps,
     }
 
+    from app.agents.shared.eligibility_score import compute_eligibility
+    eligibility = compute_eligibility(matching_results)
+    analysis["win_probability"] = {**(analysis.get("win_probability") or {}), **eligibility}
+
     # Save
     import json
     from sqlalchemy import text as sa_text
     await session.execute(sa_text(
-        "UPDATE tenders SET ai_analysis_result = :a, updated_at = now() WHERE id = :id"
-    ), {"a": json.dumps(analysis, ensure_ascii=False, default=str), "id": str(tender_id)})
+        "UPDATE tenders SET ai_analysis_result = :a, win_probability = :wp, updated_at = now() WHERE id = :id"
+    ), {
+        "a": json.dumps(analysis, ensure_ascii=False, default=str),
+        "wp": eligibility["win_probability"], "id": str(tender_id),
+    })
     await session.commit()
 
     return {
