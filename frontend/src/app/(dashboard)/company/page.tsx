@@ -19,7 +19,14 @@ import {
   Plus,
   RefreshCw,
   Pencil,
+  Sparkles,
+  Check,
+  X,
+  Eye,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import type { CapabilitySuggestion } from "@/lib/types";
 import { CapabilityDialog, CompanyDialog, BUTTON_PRIMARY, CAPABILITY, CapabilityActions, type CapabilityKind } from "@/components/capability";
 import { Paginated } from "@/components/paginated";
 
@@ -150,6 +157,7 @@ const tabs = [
   { key: "certifications", label: "Chứng chỉ", icon: <Award className="size-3.5" /> },
   { key: "partners", label: "Đối tác", icon: <Handshake className="size-3.5" /> },
   { key: "equipment", label: "Thiết bị", icon: <Wrench className="size-3.5" /> },
+  { key: "suggestions", label: "Đề xuất AI", icon: <Sparkles className="size-3.5" /> },
   { key: "changelog", label: "Cập nhật & Đánh giá", icon: <History className="size-3.5" /> },
 ];
 
@@ -177,6 +185,14 @@ export default function CompanyPage() {
     queryFn: async () => (await apiClient.get(`/companies/${companyId}/capability-events`)).data,
     enabled: !!companyId,
   });
+
+  const suggestionsQuery = useQuery<CapabilitySuggestion[]>({
+    queryKey: ["capability-suggestions", companyId],
+    queryFn: async () => (await apiClient.get(`/companies/${companyId}/suggestions`)).data,
+    enabled: !!companyId,
+  });
+
+  const pendingCount = (suggestionsQuery.data || []).filter(s => s.status === "pending").length;
 
   if (companiesQuery.isLoading || capQuery.isLoading) {
     return (
@@ -286,8 +302,10 @@ export default function CompanyPage() {
             certifications: certifications.length,
             partners: partners.length,
             equipment: equipment.length,
+            suggestions: suggestionsQuery.data?.length || 0,
             changelog: eventsQuery.data?.length || 0,
           }[tab.key] || 0;
+          const isPendingSuggestions = tab.key === "suggestions" && pendingCount > 0;
           return (
             <button
               key={tab.key}
@@ -295,11 +313,20 @@ export default function CompanyPage() {
               className={`flex-shrink-0 whitespace-nowrap px-[10px] py-2 rounded-full font-semibold text-[13px] transition-all duration-200 flex items-center gap-1 ${
                 activeTab === tab.key
                   ? "bg-[var(--bf-g)] text-white"
-                  : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
+                  : isPendingSuggestions
+                    ? "text-[var(--bf-amt)] bg-[var(--bf-ambg)]"
+                    : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
               }`}
             >
               {tab.icon}
-              {tab.label} ({count})
+              {tab.label}
+              {isPendingSuggestions ? (
+                <span className="ml-0.5 text-[11px] font-bold bg-[var(--bf-amt)] text-white rounded-full min-w-[18px] px-1 text-center">
+                  {pendingCount}
+                </span>
+              ) : (
+                <span> ({count})</span>
+              )}
             </button>
           );
         })}
@@ -551,10 +578,300 @@ export default function CompanyPage() {
           </Paginated>
         )}
 
+        {activeTab === "suggestions" && (
+          <SuggestionsTab
+            suggestions={suggestionsQuery.data || []}
+            isLoading={suggestionsQuery.isLoading}
+            companyId={companyId!}
+          />
+        )}
+
         {activeTab === "changelog" && (
           <ChangelogTab events={eventsQuery.data || []} isLoading={eventsQuery.isLoading} companyId={companyId!} />
         )}
       </div>
+    </div>
+  );
+}
+
+/* ── Suggestions Tab ── */
+
+const CAP_TYPE_LABEL: Record<string, string> = {
+  contract: "Hợp đồng",
+  personnel: "Nhân sự",
+  financial: "Tài chính",
+  certification: "Chứng chỉ",
+  equipment: "Thiết bị",
+  partner: "Đối tác",
+};
+
+const CAP_TYPE_ICON: Record<string, typeof FileText> = {
+  contract: FileText,
+  personnel: Users,
+  financial: DollarSign,
+  certification: Award,
+  equipment: Wrench,
+  partner: Handshake,
+};
+
+function SuggestionsTab({ suggestions, isLoading, companyId }: {
+  suggestions: CapabilitySuggestion[];
+  isLoading: boolean;
+  companyId: string;
+}) {
+  const queryClient = useQueryClient();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingData, setEditingData] = useState<Record<string, unknown> | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "approved" | "rejected">("pending");
+
+  const approveMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data?: Record<string, unknown> }) =>
+      (await apiClient.post(`/companies/${companyId}/suggestions/${id}/approve`, {
+        suggested_data: data || undefined,
+        review_note: reviewNote || undefined,
+      })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["capability-suggestions", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["company-capabilities", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["capability-events", companyId] });
+      setExpandedId(null);
+      setEditingData(null);
+      setReviewNote("");
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (id: string) =>
+      (await apiClient.post(`/companies/${companyId}/suggestions/${id}/reject`, {
+        review_note: reviewNote || undefined,
+      })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["capability-suggestions", companyId] });
+      setExpandedId(null);
+      setReviewNote("");
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-5 animate-spin text-[var(--bf-ink3)]" />
+      </div>
+    );
+  }
+
+  const filtered = filterStatus === "all"
+    ? suggestions
+    : suggestions.filter(s => s.status === filterStatus);
+
+  const pendingCount = suggestions.filter(s => s.status === "pending").length;
+
+  if (suggestions.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Sparkles className="size-8 mx-auto mb-3 text-[var(--bf-ink3)] opacity-40" />
+        <p className="text-[14px] font-semibold text-[var(--bf-ink2)]">Chưa có đề xuất nào</p>
+        <p className="text-[13px] text-[var(--bf-ink3)] mt-1">
+          Khi bạn upload tài liệu minh chứng, AI sẽ tự động phân tích và đề xuất bổ sung năng lực.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <p className="text-[13px] font-semibold text-[var(--bf-ink3)]">
+            {pendingCount > 0 ? `${pendingCount} đề xuất chờ duyệt` : `${suggestions.length} đề xuất`}
+          </p>
+        </div>
+        <div className="inline-flex gap-[2px] bg-[var(--bf-soft)] rounded-full p-0.5">
+          {(["pending", "approved", "rejected", "all"] as const).map(s => (
+            <button
+              key={s}
+              onClick={() => setFilterStatus(s)}
+              className={`px-3 py-1 rounded-full text-[12.5px] font-semibold transition-all ${
+                filterStatus === s ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink3)] hover:text-[var(--bf-ink)]"
+              }`}
+            >
+              {{ pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Từ chối", all: "Tất cả" }[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Suggestion cards */}
+      <div className="flex flex-col gap-3">
+        {filtered.map(s => {
+          const Icon = CAP_TYPE_ICON[s.capability_type] || Sparkles;
+          const isExpanded = expandedId === s.id;
+          const isPending = s.status === "pending";
+          const confidencePct = Math.round(s.confidence * 100);
+
+          return (
+            <div key={s.id} className="bg-[var(--bf-soft)] rounded-[16px] overflow-hidden">
+              {/* Card header */}
+              <button
+                onClick={() => {
+                  setExpandedId(isExpanded ? null : s.id);
+                  setEditingData(null);
+                  setReviewNote("");
+                }}
+                className="w-full flex items-center gap-3 p-4 text-left hover:bg-[var(--bf-n1)] transition-colors cursor-pointer"
+              >
+                <div className={`w-10 h-10 rounded-[12px] grid place-items-center flex-shrink-0 ${
+                  isPending ? "bg-[var(--bf-ambg)] text-[var(--bf-amt)]"
+                    : s.status === "approved" ? "bg-[var(--bf-g2)] text-[var(--bf-g)]"
+                      : "bg-red-50 text-red-400"
+                }`}>
+                  <Icon className="size-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-[14px]">{s.summary}</span>
+                    <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${
+                      isPending ? "bg-[var(--bf-ambg)] text-[var(--bf-amt)]"
+                        : s.status === "approved" ? "bg-[var(--bf-g2)] text-[var(--bf-gd)]"
+                          : "bg-red-100 text-red-700"
+                    }`}>
+                      {{ pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Từ chối" }[s.status]}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 mt-1 text-[12.5px] text-[var(--bf-ink3)] font-medium">
+                    <span>{CAP_TYPE_LABEL[s.capability_type] || s.capability_type}</span>
+                    <span>Độ tin cậy: {confidencePct}%</span>
+                    <span>{new Date(s.created_at).toLocaleDateString("vi-VN")}</span>
+                  </div>
+                </div>
+                {isExpanded ? <ChevronUp className="size-4 text-[var(--bf-ink3)]" /> : <ChevronDown className="size-4 text-[var(--bf-ink3)]" />}
+              </button>
+
+              {/* Expanded detail */}
+              {isExpanded && (
+                <div className="px-4 pb-4 border-t border-[var(--bf-line)]">
+                  {/* Evidence text */}
+                  {s.evidence_text && (
+                    <div className="mt-3 mb-3">
+                      <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1">Bằng chứng gốc:</p>
+                      <p className="text-[13px] text-[var(--bf-ink2)] bg-[var(--bf-card)] rounded-[12px] p-3 font-medium">
+                        {s.evidence_text}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Suggested data */}
+                  <div className="mt-3">
+                    <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1">Dữ liệu AI trích xuất:</p>
+                    <div className="bg-[var(--bf-card)] rounded-[12px] p-3">
+                      {editingData ? (
+                        <div className="flex flex-col gap-2">
+                          {Object.entries(editingData).map(([key, val]) => (
+                            <label key={key} className="flex flex-col gap-0.5 text-[13px] font-semibold">
+                              <span className="text-[var(--bf-ink3)] text-[12px]">{key}</span>
+                              <input
+                                type="text"
+                                value={String(val ?? "")}
+                                onChange={e => setEditingData(prev => prev ? { ...prev, [key]: e.target.value } : null)}
+                                className="w-full min-h-[36px] rounded-[10px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-1.5 font-medium outline-none focus:border-[var(--bf-ink)] text-[13px]"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {Object.entries(s.suggested_data).map(([key, val]) => (
+                            <div key={key}>
+                              <span className="text-[12px] font-semibold text-[var(--bf-ink3)]">{key}: </span>
+                              <span className="text-[13px] font-medium">
+                                {val === null || val === "" ? "\u2014" : Array.isArray(val) ? val.join(", ") : String(val)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions for pending suggestions */}
+                  {isPending && (
+                    <div className="mt-4 flex flex-col gap-3">
+                      <div>
+                        <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Ghi chú (tuỳ chọn):</label>
+                        <input
+                          type="text"
+                          value={reviewNote}
+                          onChange={e => setReviewNote(e.target.value)}
+                          placeholder="Ghi chú khi duyệt hoặc từ chối..."
+                          className="w-full mt-1 min-h-[36px] rounded-[10px] bg-[var(--bf-card)] border-[1.5px] border-[var(--bf-line)] px-3 py-1.5 font-medium outline-none focus:border-[var(--bf-ink)] text-[13px]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          onClick={() => approveMutation.mutate({ id: s.id, data: editingData || undefined })}
+                          disabled={approveMutation.isPending}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-50 cursor-pointer"
+                        >
+                          {approveMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                          Duyệt & Thêm vào HSNL
+                        </button>
+                        {!editingData ? (
+                          <button
+                            onClick={() => setEditingData({ ...s.suggested_data })}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold shadow-[inset_0_0_0_1.3px_var(--bf-n2)] hover:bg-[var(--bf-inv)] hover:text-white transition-all cursor-pointer"
+                          >
+                            <Pencil className="size-3.5" />
+                            Chỉnh sửa trước khi duyệt
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setEditingData(null)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold shadow-[inset_0_0_0_1.3px_var(--bf-n2)] hover:bg-[var(--bf-inv)] hover:text-white transition-all cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                            Xem gốc
+                          </button>
+                        )}
+                        <button
+                          onClick={() => rejectMutation.mutate(s.id)}
+                          disabled={rejectMutation.isPending}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold text-red-600 shadow-[inset_0_0_0_1.3px_var(--bf-red)] hover:bg-red-600 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          {rejectMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
+                          Từ chối
+                        </button>
+                      </div>
+                      {approveMutation.isError && (
+                        <p className="text-[12.5px] font-bold text-[var(--bf-redt)]">
+                          {(approveMutation.error as { response?: { data?: { detail?: string } } }).response?.data?.detail ?? "Không duyệt được."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Review info for processed suggestions */}
+                  {!isPending && s.review_note && (
+                    <div className="mt-3 bg-[var(--bf-card)] rounded-[12px] p-3">
+                      <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Ghi chú:</p>
+                      <p className="text-[13px] font-medium mt-0.5">{s.review_note}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {filtered.length === 0 && (
+        <div className="text-center py-8">
+          <p className="text-[13px] text-[var(--bf-ink3)] font-medium">
+            Không có đề xuất nào với bộ lọc &ldquo;{filterStatus}&rdquo;
+          </p>
+        </div>
+      )}
     </div>
   );
 }
