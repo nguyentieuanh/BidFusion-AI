@@ -388,7 +388,7 @@ const NODE_TO_STEP: Record<string, number> = {
   calculate_win: 7, run_verify: 7, save_results: 8,
 };
 
-function AnalyzingOverlay({ analysisData }: { analysisData?: AnalysisResponse | null }) {
+function AnalyzingOverlay({ analysisData, elapsedSeconds = 0 }: { analysisData?: AnalysisResponse | null; elapsedSeconds?: number }) {
   /* Read real progress from API response */
   const progress = analysisData?.analysis && typeof analysisData.analysis === "object"
     ? (analysisData.analysis as Record<string, unknown>).progress as { current_node?: string; step?: number } | undefined
@@ -400,7 +400,7 @@ function AnalyzingOverlay({ analysisData }: { analysisData?: AnalysisResponse | 
   return (
     <div className="absolute inset-0 z-10 bg-[var(--bf-card)]/95 backdrop-blur-sm rounded-[22px] flex flex-col items-center justify-center text-center p-8">
       <div className="bf-orb mx-auto mb-4 bf-orb-live" />
-      <p className="text-[15px] font-bold mb-1">AI đang phân tích...</p>
+      <p className="text-[15px] font-bold mb-1">AI đang phân tích... {elapsedSeconds > 0 && <span className="text-[var(--bf-g)]">{elapsedSeconds}s</span>}</p>
       {currentNode && <p className="text-[12px] text-[var(--bf-ink3)] mb-3 font-medium">{currentNode}</p>}
       <div className="space-y-2 w-full max-w-[300px]">
         {ANALYSIS_STEPS.map((s, i) => (
@@ -1877,19 +1877,43 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
 
   /* ---- AI Analysis ---- */
   const [isPolling, setIsPolling] = useState(false);
+  const [analyzeStartTime, setAnalyzeStartTime] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // Timer for elapsed seconds during analysis
+  useEffect(() => {
+    if (!analyzeStartTime) { setElapsedSeconds(0); return; }
+    const interval = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - analyzeStartTime) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [analyzeStartTime]);
 
   const { data: analysisData, refetch: refetchAnalysis } = useQuery<AnalysisResponse>({
     queryKey: ["tender-analysis", id],
-    queryFn: async () => (await apiClient.get(`/tenders/${id}/analysis`)).data,
-    refetchInterval: isPolling ? 3000 : false,
+    queryFn: async () => {
+      const res = (await apiClient.get(`/tenders/${id}/analysis`)).data;
+      // Detect completion directly in queryFn — no useEffect delay
+      if (isPolling && !isAnalyzingStatus(res.status)) {
+        setIsPolling(false);
+        setAnalyzeStartTime(null);
+        // Schedule fresh refetch after state update
+        setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: ["tender", id] });
+          queryClient.invalidateQueries({ queryKey: ["tender-analysis", id] });
+        }, 100);
+      }
+      // Auto-start polling if page loaded mid-analysis
+      if (!isPolling && isAnalyzingStatus(res.status)) {
+        setIsPolling(true);
+        if (!analyzeStartTime) setAnalyzeStartTime(Date.now());
+      }
+      return res;
+    },
+    refetchInterval: isPolling ? 2000 : false,
+    staleTime: 0,
+    gcTime: 0,
   });
-
-  /* Stop polling when status is no longer "analyzing" */
-  useEffect(() => {
-    if (analysisData && !isAnalyzingStatus(analysisData.status)) {
-      setIsPolling(false);
-    }
-  }, [analysisData]);
 
   /* ---- Trigger AI analysis ---- */
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -1899,6 +1923,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
     onSuccess: () => {
       setAnalyzeError(null);
       setIsPolling(true);
+      setAnalyzeStartTime(Date.now());
       refetchAnalysis();
       queryClient.invalidateQueries({ queryKey: ["tender", id] });
     },
@@ -2073,7 +2098,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             ) : (
               <Brain className="size-[18px]" />
             )}
-            {isAnalyzing ? "AI đang phân tích..." : "Chạy AI phân tích"}
+            {isAnalyzing ? `AI đang phân tích... ${elapsedSeconds > 0 ? `${elapsedSeconds}s` : ""}` : "Chạy AI phân tích"}
           </button>
         </div>
       </div>
@@ -2223,7 +2248,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
           {/* Scrollable content area */}
           <div className="flex-1 overflow-y-auto min-h-0 relative">
             {/* Analyzing overlay */}
-            {isAnalyzing && <AnalyzingOverlay analysisData={analysisData} />}
+            {isAnalyzing && <AnalyzingOverlay analysisData={analysisData} elapsedSeconds={elapsedSeconds} />}
 
             {activeTab === "extraction" && (
               <ExtractionTab
