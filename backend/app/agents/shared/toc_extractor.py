@@ -91,7 +91,7 @@ def extract_toc(markdown_path: str, output_dir: str | None = None) -> dict:
         step="extract_toc",
         prompt=prompt,
         temperature=0,
-        max_tokens=4000,
+        max_tokens=32000,
         provider="gemini",  # Force Gemini, not SmartBot
     )
 

@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { SHOW_BID_PLANNING, SHOW_STATIC_SETTINGS, STATIC_SETTINGS_PAGES } from "@/lib/features";
 import { useAuth } from "@/hooks/use-auth";
+import apiClient from "@/lib/api-client";
 import {
-  LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen, Trophy,
+  LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen,
   Building2, GitBranch, Users, Settings, LogOut, Menu, Loader2, X,
   ChevronRight, List, Filter, Link2, Clock, Stamp, FileCheck, Bell,
   User, DollarSign, Sparkles, Shield, FileText,
@@ -16,15 +19,14 @@ interface SubItem { label: string; href: string; icon: React.ReactNode; }
 interface NavItem { label: string; href: string; icon: React.ReactNode; badge?: number; adminOnly?: boolean; subs?: SubItem[]; }
 interface NavGroup { title: string; items: NavItem[]; }
 
-const navGroups: NavGroup[] = [
+const allNavGroups: NavGroup[] = [
   {
     title: "Vận hành",
     items: [
       { label: "Tổng quan", href: "/dashboard", icon: <LayoutDashboard className="size-[18px]" /> },
       { label: "Hồ sơ năng lực", href: "/company", icon: <CircleCheckBig className="size-[18px]" /> },
-      { label: "Tìm cơ hội", href: "/tenders", icon: <Search className="size-[18px]" /> },
-      { label: "Chiến lược đề xuất", href: "/portfolio", icon: <BarChart3 className="size-[18px]" /> },
-      { label: "Kết quả đấu thầu", href: "/results", icon: <Trophy className="size-[18px]" /> },
+      { label: "Danh sách gói thầu", href: "/tenders", icon: <Search className="size-[18px]" /> },
+      ...(SHOW_BID_PLANNING ? [{ label: "Chiến lược đề xuất", href: "/portfolio", icon: <BarChart3 className="size-[18px]" /> }] : []),
     ],
   },
   {
@@ -49,18 +51,19 @@ const navGroups: NavGroup[] = [
           { label: "Thông báo và nhắc hạn", href: "/settings/workflow/notifications", icon: <Bell className="size-[16px]" /> },
         ],
       },
-      {
-        label: "Nguồn lực", href: "/settings/resources", icon: <Users className="size-[18px]" />,
-        subs: [
-          { label: "Nhân lực dự thầu", href: "/settings/resources", icon: <User className="size-[16px]" /> },
-          { label: "Đơn giá chi phí", href: "/settings/resources/pricing", icon: <DollarSign className="size-[16px]" /> },
-        ],
-      },
+      ...(SHOW_BID_PLANNING ? [
+        {
+          label: "Nguồn lực", href: "/settings/resources", icon: <Users className="size-[18px]" />,
+          subs: [
+            { label: "Nhân lực dự thầu", href: "/settings/resources", icon: <User className="size-[16px]" /> },
+            { label: "Đơn giá chi phí", href: "/settings/resources/pricing", icon: <DollarSign className="size-[16px]" /> },
+          ],
+        }] : []),
       {
         label: "Quản trị", href: "/admin/users", icon: <Settings className="size-[18px]" />, adminOnly: true,
         subs: [
           { label: "Quản lý gói thầu", href: "/tenders/manage", icon: <FolderOpen className="size-[16px]" /> },
-          { label: "Nhiệm vụ AI", href: "/settings/ai", icon: <Sparkles className="size-[16px]" /> },
+          { label: "Cấu hình AI", href: "/settings/ai", icon: <Sparkles className="size-[16px]" /> },
           { label: "Người dùng", href: "/admin/users", icon: <Users className="size-[16px]" /> },
           { label: "Vai trò và quyền", href: "/settings/roles", icon: <Shield className="size-[16px]" /> },
           { label: "Nhật ký thay đổi", href: "/settings/audit", icon: <Clock className="size-[16px]" /> },
@@ -69,6 +72,19 @@ const navGroups: NavGroup[] = [
     ],
   },
 ];
+
+const isShown = (href: string) => SHOW_STATIC_SETTINGS || !STATIC_SETTINGS_PAGES.includes(href);
+
+/** Bỏ các mục đang ẩn; mục cha bị ẩn bớt mục con thì đưa các mục còn lại lên làm mục chính. */
+const navGroups: NavGroup[] = allNavGroups.map((group): NavGroup => ({
+  ...group,
+  items: group.items.flatMap((item): NavItem[] => {
+    if (!item.subs) return isShown(item.href) ? [item] : [];
+    const subs = item.subs.filter((sub) => isShown(sub.href));
+    if (subs.length === item.subs.length) return [item];
+    return subs.map((sub) => ({ ...sub, adminOnly: item.adminOnly }));
+  }),
+}));
 
 function getInitials(name: string): string {
   return name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2);
@@ -89,8 +105,23 @@ function BidFusionIcon() {
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  // Fetch pending suggestion count for badge on "Hồ sơ năng lực"
+  const companiesQuery = useQuery<Array<{ id: string }>>({
+    queryKey: ["companies"],
+    queryFn: async () => (await apiClient.get("/companies")).data,
+    staleTime: 120_000,
+  });
+  const companyId = companiesQuery.data?.[0]?.id;
+  const pendingQuery = useQuery<{ pending: number }>({
+    queryKey: ["suggestions-pending-count", companyId],
+    queryFn: async () => (await apiClient.get(`/companies/${companyId}/suggestions/count`)).data,
+    enabled: !!companyId,
+    refetchInterval: 30_000,
+  });
+  const pendingBadge = pendingQuery.data?.pending || 0;
 
   return (
     <nav className="flex flex-col gap-0.5">
@@ -103,7 +134,11 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
             <p className="px-3 pt-[14px] pb-[6px] text-[12.5px] font-semibold text-[var(--bf-ink3)]">
               {group.title}
             </p>
-            {visibleItems.map((item) => {
+            {visibleItems.map((rawItem) => {
+              // Inject dynamic badge for "Hồ sơ năng lực"
+              const item = rawItem.href === "/company" && pendingBadge > 0
+                ? { ...rawItem, badge: pendingBadge }
+                : rawItem;
               const hasSubs = item.subs && item.subs.length > 0;
               const isExpanded = expanded[item.label] || (hasSubs && item.subs!.some(s => pathname.startsWith(s.href)));
               const allHrefs = navGroups.flatMap(g => g.items.filter(i => !i.subs).map(i => i.href));
@@ -254,12 +289,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Menu className="size-[18px]" />
           </button>
 
-          {/* Search */}
-          <div className="flex-1 max-w-[420px] flex items-center gap-2 bg-[var(--bf-card)] rounded-full h-[44px] px-4">
-            <Search className="size-[18px] text-[var(--bf-ink3)]" />
-            <input className="bg-transparent outline-none w-full font-medium text-[13.5px]" placeholder="Tìm gói thầu, hợp đồng, nhân sự" />
-          </div>
-
           <div className="flex-1" />
 
           {/* User */}
@@ -292,7 +321,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
         </header>
 
-        <main className="min-h-[70vh] pt-[8px]">
+        <main className="min-h-[70vh] pt-[22px]">
           {children}
         </main>
       </div>

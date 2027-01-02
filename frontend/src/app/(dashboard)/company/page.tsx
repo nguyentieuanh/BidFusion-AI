@@ -18,7 +18,17 @@ import {
   FileUp,
   Plus,
   RefreshCw,
+  Pencil,
+  Sparkles,
+  Check,
+  X,
+  Eye,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import type { CapabilitySuggestion } from "@/lib/types";
+import { CapabilityDialog, CompanyDialog, BUTTON_PRIMARY, CAPABILITY, CapabilityActions, type CapabilityKind } from "@/components/capability";
+import { Paginated } from "@/components/paginated";
 
 interface CompanyCapability {
   company: {
@@ -147,12 +157,15 @@ const tabs = [
   { key: "certifications", label: "Chứng chỉ", icon: <Award className="size-3.5" /> },
   { key: "partners", label: "Đối tác", icon: <Handshake className="size-3.5" /> },
   { key: "equipment", label: "Thiết bị", icon: <Wrench className="size-3.5" /> },
-  { key: "changelog", label: "Lịch sử HSNL", icon: <History className="size-3.5" /> },
+  { key: "suggestions", label: "Đề xuất AI", icon: <Sparkles className="size-3.5" /> },
+  { key: "changelog", label: "Cập nhật & Đánh giá", icon: <History className="size-3.5" /> },
 ];
 
 export default function CompanyPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("contracts");
+  const [adding, setAdding] = useState(false);
+  const [editingCompany, setEditingCompany] = useState(false);
 
   const companiesQuery = useQuery<Array<{ id: string }>>({
     queryKey: ["companies"],
@@ -172,6 +185,14 @@ export default function CompanyPage() {
     queryFn: async () => (await apiClient.get(`/companies/${companyId}/capability-events`)).data,
     enabled: !!companyId,
   });
+
+  const suggestionsQuery = useQuery<CapabilitySuggestion[]>({
+    queryKey: ["capability-suggestions", companyId],
+    queryFn: async () => (await apiClient.get(`/companies/${companyId}/suggestions`)).data,
+    enabled: !!companyId,
+  });
+
+  const pendingCount = (suggestionsQuery.data || []).filter(s => s.status === "pending").length;
 
   if (companiesQuery.isLoading || capQuery.isLoading) {
     return (
@@ -195,6 +216,24 @@ export default function CompanyPage() {
 
   return (
     <div className="flex flex-col gap-[14px]">
+      <div className="flex items-end gap-[14px] flex-wrap">
+        <div className="flex-1 min-w-[280px]">
+          <h1>Hồ sơ năng lực</h1>
+          <p className="text-[var(--bf-ink2)] font-medium text-[13px] mt-2">
+            Thông tin doanh nghiệp và bằng chứng năng lực dùng để đối chiếu với hồ sơ mời thầu.
+          </p>
+        </div>
+        {activeTab in CAPABILITY && (
+          <>
+            <button type="button" onClick={() => setAdding(true)} className={BUTTON_PRIMARY}>
+              <Plus className="size-4" />
+              Thêm {CAPABILITY[activeTab as CapabilityKind].label}
+            </button>
+            <CapabilityDialog open={adding} onClose={() => setAdding(false)} companyId={company.id} kind={activeTab as CapabilityKind} />
+          </>
+        )}
+      </div>
+
       {/* Company header card */}
       <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
         <div className="flex items-start gap-4">
@@ -202,7 +241,7 @@ export default function CompanyPage() {
             <Building2 className="size-7 text-[var(--bf-g)]" />
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="text-[20px] font-bold tracking-[-0.02em]">{company.name}</h1>
+            <h2 className="text-[20px] font-bold tracking-[-0.02em]">{company.name}</h2>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               {company.short_name && (
                 <span className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-n1)] text-[var(--bf-n1t)]">
@@ -214,6 +253,16 @@ export default function CompanyPage() {
               )}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setEditingCompany(true)}
+            aria-label="Cập nhật thông tin doanh nghiệp"
+            title="Cập nhật thông tin doanh nghiệp"
+            className="size-[34px] shrink-0 rounded-full grid place-items-center text-[var(--bf-ink3)] hover:bg-[var(--bf-soft)] hover:text-[var(--bf-g)] cursor-pointer"
+          >
+            <Pencil className="size-4" />
+          </button>
+          <CompanyDialog open={editingCompany} onClose={() => setEditingCompany(false)} company={company} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-5 pt-5 border-t border-[var(--bf-line)]">
@@ -244,7 +293,7 @@ export default function CompanyPage() {
       </div>
 
       {/* Capability tabs */}
-      <div className="inline-flex gap-[3px] bg-[var(--bf-card)] rounded-full p-1 max-w-full overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+      <div className="inline-flex flex-wrap self-start gap-[2px] bg-[var(--bf-card)] rounded-[22px] p-1 max-w-full">
         {tabs.map((tab) => {
           const count = {
             contracts: contracts.length,
@@ -253,20 +302,31 @@ export default function CompanyPage() {
             certifications: certifications.length,
             partners: partners.length,
             equipment: equipment.length,
+            suggestions: suggestionsQuery.data?.length || 0,
             changelog: eventsQuery.data?.length || 0,
           }[tab.key] || 0;
+          const isPendingSuggestions = tab.key === "suggestions" && pendingCount > 0;
           return (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-semibold text-[13px] transition-all duration-200 flex items-center gap-1.5 ${
+              className={`flex-shrink-0 whitespace-nowrap px-[10px] py-2 rounded-full font-semibold text-[13px] transition-all duration-200 flex items-center gap-1 ${
                 activeTab === tab.key
                   ? "bg-[var(--bf-g)] text-white"
-                  : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
+                  : isPendingSuggestions
+                    ? "text-[var(--bf-amt)] bg-[var(--bf-ambg)]"
+                    : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white"
               }`}
             >
               {tab.icon}
-              {tab.label} ({count})
+              {tab.label}
+              {isPendingSuggestions ? (
+                <span className="ml-0.5 text-[11px] font-bold bg-[var(--bf-amt)] text-white rounded-full min-w-[18px] px-1 text-center">
+                  {pendingCount}
+                </span>
+              ) : (
+                <span> ({count})</span>
+              )}
             </button>
           );
         })}
@@ -275,121 +335,145 @@ export default function CompanyPage() {
       {/* Tab content */}
       <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
         {activeTab === "contracts" && (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tên hợp đồng</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Khách hàng</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Giá trị</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Hoàn thành</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contracts.map((c) => (
-                  <tr key={c.id} className="group">
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors max-w-[300px] truncate">
-                      {c.contract_name}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {c.client_name || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {fmt(c.contract_value)}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {c.completion_date || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {statusTag(c.status || "completed", "good")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginated items={contracts}>
+            {(rows) => (
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tên hợp đồng</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Khách hàng</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Giá trị</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Hoàn thành</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Trạng thái</th>
+                      <th className="px-3 pb-[10px]"><span className="sr-only">Thao tác</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((c) => (
+                      <tr key={c.id} className="group">
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {c.contract_name}
+                        </td>
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {c.client_name || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {fmt(c.contract_value)}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {c.completion_date || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {statusTag(c.status || "completed", "good")}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <CapabilityActions companyId={company.id} kind="contracts" id={c.id} name={String(c.contract_name)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paginated>
         )}
 
         {activeTab === "personnel" && (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Họ tên</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Vị trí</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Chứng chỉ</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Kinh nghiệm</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {personnel.map((p) => (
-                  <tr key={p.id} className="group">
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {p.full_name}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {p.position || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      <div className="flex flex-wrap gap-1">
-                        {(p.certifications || []).map((cert) => (
-                          <span key={cert} className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-vibg)] text-[var(--bf-vit)]">
-                            {cert}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {p.years_experience ? `${p.years_experience} năm` : "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {statusTag(
-                        p.availability === "available" ? "Sẵn sàng" : p.availability || "\u2014",
-                        p.availability === "available" ? "good" : "warn"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginated items={personnel}>
+            {(rows) => (
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Họ tên</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Vị trí</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Chứng chỉ</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Kinh nghiệm</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Trạng thái</th>
+                      <th className="px-3 pb-[10px]"><span className="sr-only">Thao tác</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((p) => (
+                      <tr key={p.id} className="group">
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {p.full_name}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {p.position || "\u2014"}
+                        </td>
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <div className="flex flex-wrap gap-1">
+                            {(p.certifications || []).map((cert) => (
+                              <span key={cert} className="text-[12.5px] font-bold rounded-full px-[11px] py-[3px] bg-[var(--bf-vibg)] text-[var(--bf-vit)]">
+                                {cert}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {p.years_experience ? `${p.years_experience} năm` : "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {statusTag(
+                            p.availability === "available" ? "Sẵn sàng" : p.availability || "\u2014",
+                            p.availability === "available" ? "good" : "warn"
+                          )}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <CapabilityActions companyId={company.id} kind="personnel" id={p.id} name={String(p.full_name)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paginated>
         )}
 
         {activeTab === "financials" && (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Năm</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Doanh thu</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Vốn CSH</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tổng tài sản</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Kiểm toán</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Đơn vị</th>
-                </tr>
-              </thead>
-              <tbody>
-                {financials.map((f) => (
-                  <tr key={f.id} className="group">
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {f.year}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.revenue)}</td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.equity)}</td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.total_assets)}</td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {statusTag(f.audited ? "Đã kiểm toán" : "Chưa kiểm toán", f.audited ? "good" : "warn")}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {f.auditor || "\u2014"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginated items={financials}>
+            {(rows) => (
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Năm</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Doanh thu</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Vốn CSH</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tổng tài sản</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Kiểm toán</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Đơn vị</th>
+                      <th className="px-3 pb-[10px]"><span className="sr-only">Thao tác</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((f) => (
+                      <tr key={f.id} className="group">
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {f.year}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.revenue)}</td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.equity)}</td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-medium text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">{fmt(f.total_assets)}</td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {statusTag(f.audited ? "Đã kiểm toán" : "Chưa kiểm toán", f.audited ? "good" : "warn")}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {f.auditor || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <CapabilityActions companyId={company.id} kind="financials" id={f.id} name={String(f.year)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paginated>
         )}
 
         {activeTab === "certifications" && (
@@ -402,6 +486,7 @@ export default function CompanyPage() {
                     c.status === "valid" ? "Còn hiệu lực" : c.status || "\u2014",
                     c.status === "valid" ? "good" : "warn"
                   )}
+                  <CapabilityActions companyId={company.id} kind="certifications" id={c.id} name={c.cert_name} />
                 </div>
                 <p className="text-[13px] text-[var(--bf-ink2)] font-medium">Cấp bởi: {c.issuer || "\u2014"}</p>
                 <p className="text-[13px] text-[var(--bf-ink2)] font-medium">Hết hạn: {c.expiry_date || "\u2014"}</p>
@@ -412,75 +497,381 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "partners" && (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Đối tác</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Loại quan hệ</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Năng lực</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Hợp tác từ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {partners.map((p) => (
-                  <tr key={p.id} className="group">
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {p.partner_name}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {statusTag(p.partnership_type || "\u2014", "neutral")}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] max-w-[300px] truncate group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {p.capability || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {p.cooperation_since || "\u2014"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginated items={partners}>
+            {(rows) => (
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Đối tác</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Loại quan hệ</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Năng lực</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Hợp tác từ</th>
+                      <th className="px-3 pb-[10px]"><span className="sr-only">Thao tác</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((p) => (
+                      <tr key={p.id} className="group">
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {p.partner_name}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {statusTag(p.partnership_type || "\u2014", "neutral")}
+                        </td>
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {p.capability || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {p.cooperation_since || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <CapabilityActions companyId={company.id} kind="partners" id={p.id} name={String(p.partner_name)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paginated>
         )}
 
         {activeTab === "equipment" && (
-          <div className="overflow-x-auto -mx-2">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Thiết bị</th>
-                  <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Số lượng</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tình trạng</th>
-                  <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Mô tả</th>
-                </tr>
-              </thead>
-              <tbody>
-                {equipment.map((e) => (
-                  <tr key={e.id} className="group">
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {e.equipment_name}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {e.quantity || "\u2014"}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {statusTag(e.status_label || "\u2014", "good")}
-                    </td>
-                    <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] max-w-[300px] truncate rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
-                      {e.description || "\u2014"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginated items={equipment}>
+            {(rows) => (
+              <div className="overflow-x-auto -mx-2">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Thiết bị</th>
+                      <th className="text-right text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Số lượng</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Tình trạng</th>
+                      <th className="text-left text-[12.5px] font-semibold text-[var(--bf-ink3)] px-3 pb-[10px]">Mô tả</th>
+                      <th className="px-3 pb-[10px]"><span className="sr-only">Thao tác</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((e) => (
+                      <tr key={e.id} className="group">
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] font-bold text-[13px] rounded-l-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {e.equipment_name}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right font-bold text-[13px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {e.quantity || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {statusTag(e.status_label || "\u2014", "good")}
+                        </td>
+                        <td className="cell-text px-3 py-[13px] border-t border-[var(--bf-line)] text-[13px] font-medium text-[var(--bf-ink2)] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          {e.description || "\u2014"}
+                        </td>
+                        <td className="px-3 py-[13px] border-t border-[var(--bf-line)] text-right rounded-r-[12px] group-hover:bg-[var(--bf-soft)] transition-colors">
+                          <CapabilityActions companyId={company.id} kind="equipment" id={e.id} name={String(e.equipment_name)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Paginated>
+        )}
+
+        {activeTab === "suggestions" && (
+          <SuggestionsTab
+            suggestions={suggestionsQuery.data || []}
+            isLoading={suggestionsQuery.isLoading}
+            companyId={companyId!}
+          />
         )}
 
         {activeTab === "changelog" && (
           <ChangelogTab events={eventsQuery.data || []} isLoading={eventsQuery.isLoading} companyId={companyId!} />
         )}
       </div>
+    </div>
+  );
+}
+
+/* ── Suggestions Tab ── */
+
+const CAP_TYPE_LABEL: Record<string, string> = {
+  contract: "Hợp đồng",
+  personnel: "Nhân sự",
+  financial: "Tài chính",
+  certification: "Chứng chỉ",
+  equipment: "Thiết bị",
+  partner: "Đối tác",
+};
+
+const CAP_TYPE_ICON: Record<string, typeof FileText> = {
+  contract: FileText,
+  personnel: Users,
+  financial: DollarSign,
+  certification: Award,
+  equipment: Wrench,
+  partner: Handshake,
+};
+
+function SuggestionsTab({ suggestions, isLoading, companyId }: {
+  suggestions: CapabilitySuggestion[];
+  isLoading: boolean;
+  companyId: string;
+}) {
+  const queryClient = useQueryClient();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingData, setEditingData] = useState<Record<string, unknown> | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "approved" | "rejected">("pending");
+
+  const approveMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data?: Record<string, unknown> }) =>
+      (await apiClient.post(`/companies/${companyId}/suggestions/${id}/approve`, {
+        suggested_data: data || undefined,
+        review_note: reviewNote || undefined,
+      })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["capability-suggestions", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["company-capabilities", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["capability-events", companyId] });
+      setExpandedId(null);
+      setEditingData(null);
+      setReviewNote("");
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (id: string) =>
+      (await apiClient.post(`/companies/${companyId}/suggestions/${id}/reject`, {
+        review_note: reviewNote || undefined,
+      })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["capability-suggestions", companyId] });
+      setExpandedId(null);
+      setReviewNote("");
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-5 animate-spin text-[var(--bf-ink3)]" />
+      </div>
+    );
+  }
+
+  const filtered = filterStatus === "all"
+    ? suggestions
+    : suggestions.filter(s => s.status === filterStatus);
+
+  const pendingCount = suggestions.filter(s => s.status === "pending").length;
+
+  if (suggestions.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <Sparkles className="size-8 mx-auto mb-3 text-[var(--bf-ink3)] opacity-40" />
+        <p className="text-[14px] font-semibold text-[var(--bf-ink2)]">Chưa có đề xuất nào</p>
+        <p className="text-[13px] text-[var(--bf-ink3)] mt-1">
+          Khi bạn upload tài liệu minh chứng, AI sẽ tự động phân tích và đề xuất bổ sung năng lực.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <p className="text-[13px] font-semibold text-[var(--bf-ink3)]">
+            {pendingCount > 0 ? `${pendingCount} đề xuất chờ duyệt` : `${suggestions.length} đề xuất`}
+          </p>
+        </div>
+        <div className="inline-flex gap-[2px] bg-[var(--bf-soft)] rounded-full p-0.5">
+          {(["pending", "approved", "rejected", "all"] as const).map(s => (
+            <button
+              key={s}
+              onClick={() => setFilterStatus(s)}
+              className={`px-3 py-1 rounded-full text-[12.5px] font-semibold transition-all ${
+                filterStatus === s ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink3)] hover:text-[var(--bf-ink)]"
+              }`}
+            >
+              {{ pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Từ chối", all: "Tất cả" }[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Suggestion cards */}
+      <div className="flex flex-col gap-3">
+        {filtered.map(s => {
+          const Icon = CAP_TYPE_ICON[s.capability_type] || Sparkles;
+          const isExpanded = expandedId === s.id;
+          const isPending = s.status === "pending";
+          const confidencePct = Math.round(s.confidence * 100);
+
+          return (
+            <div key={s.id} className="bg-[var(--bf-soft)] rounded-[16px] overflow-hidden">
+              {/* Card header */}
+              <button
+                onClick={() => {
+                  setExpandedId(isExpanded ? null : s.id);
+                  setEditingData(null);
+                  setReviewNote("");
+                }}
+                className="w-full flex items-center gap-3 p-4 text-left hover:bg-[var(--bf-n1)] transition-colors cursor-pointer"
+              >
+                <div className={`w-10 h-10 rounded-[12px] grid place-items-center flex-shrink-0 ${
+                  isPending ? "bg-[var(--bf-ambg)] text-[var(--bf-amt)]"
+                    : s.status === "approved" ? "bg-[var(--bf-g2)] text-[var(--bf-g)]"
+                      : "bg-red-50 text-red-400"
+                }`}>
+                  <Icon className="size-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-[14px]">{s.summary}</span>
+                    <span className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${
+                      isPending ? "bg-[var(--bf-ambg)] text-[var(--bf-amt)]"
+                        : s.status === "approved" ? "bg-[var(--bf-g2)] text-[var(--bf-gd)]"
+                          : "bg-red-100 text-red-700"
+                    }`}>
+                      {{ pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Từ chối" }[s.status]}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 mt-1 text-[12.5px] text-[var(--bf-ink3)] font-medium">
+                    <span>{CAP_TYPE_LABEL[s.capability_type] || s.capability_type}</span>
+                    <span>Độ tin cậy: {confidencePct}%</span>
+                    <span>{new Date(s.created_at).toLocaleDateString("vi-VN")}</span>
+                  </div>
+                </div>
+                {isExpanded ? <ChevronUp className="size-4 text-[var(--bf-ink3)]" /> : <ChevronDown className="size-4 text-[var(--bf-ink3)]" />}
+              </button>
+
+              {/* Expanded detail */}
+              {isExpanded && (
+                <div className="px-4 pb-4 border-t border-[var(--bf-line)]">
+                  {/* Evidence text */}
+                  {s.evidence_text && (
+                    <div className="mt-3 mb-3">
+                      <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1">Bằng chứng gốc:</p>
+                      <p className="text-[13px] text-[var(--bf-ink2)] bg-[var(--bf-card)] rounded-[12px] p-3 font-medium">
+                        {s.evidence_text}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Suggested data */}
+                  <div className="mt-3">
+                    <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)] mb-1">Dữ liệu AI trích xuất:</p>
+                    <div className="bg-[var(--bf-card)] rounded-[12px] p-3">
+                      {editingData ? (
+                        <div className="flex flex-col gap-2">
+                          {Object.entries(editingData).map(([key, val]) => (
+                            <label key={key} className="flex flex-col gap-0.5 text-[13px] font-semibold">
+                              <span className="text-[var(--bf-ink3)] text-[12px]">{key}</span>
+                              <input
+                                type="text"
+                                value={String(val ?? "")}
+                                onChange={e => setEditingData(prev => prev ? { ...prev, [key]: e.target.value } : null)}
+                                className="w-full min-h-[36px] rounded-[10px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-1.5 font-medium outline-none focus:border-[var(--bf-ink)] text-[13px]"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {Object.entries(s.suggested_data).map(([key, val]) => (
+                            <div key={key}>
+                              <span className="text-[12px] font-semibold text-[var(--bf-ink3)]">{key}: </span>
+                              <span className="text-[13px] font-medium">
+                                {val === null || val === "" ? "\u2014" : Array.isArray(val) ? val.join(", ") : String(val)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions for pending suggestions */}
+                  {isPending && (
+                    <div className="mt-4 flex flex-col gap-3">
+                      <div>
+                        <label className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Ghi chú (tuỳ chọn):</label>
+                        <input
+                          type="text"
+                          value={reviewNote}
+                          onChange={e => setReviewNote(e.target.value)}
+                          placeholder="Ghi chú khi duyệt hoặc từ chối..."
+                          className="w-full mt-1 min-h-[36px] rounded-[10px] bg-[var(--bf-card)] border-[1.5px] border-[var(--bf-line)] px-3 py-1.5 font-medium outline-none focus:border-[var(--bf-ink)] text-[13px]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          onClick={() => approveMutation.mutate({ id: s.id, data: editingData || undefined })}
+                          disabled={approveMutation.isPending}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-50 cursor-pointer"
+                        >
+                          {approveMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+                          Duyệt & Thêm vào HSNL
+                        </button>
+                        {!editingData ? (
+                          <button
+                            onClick={() => setEditingData({ ...s.suggested_data })}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold shadow-[inset_0_0_0_1.3px_var(--bf-n2)] hover:bg-[var(--bf-inv)] hover:text-white transition-all cursor-pointer"
+                          >
+                            <Pencil className="size-3.5" />
+                            Chỉnh sửa trước khi duyệt
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setEditingData(null)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold shadow-[inset_0_0_0_1.3px_var(--bf-n2)] hover:bg-[var(--bf-inv)] hover:text-white transition-all cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                            Xem gốc
+                          </button>
+                        )}
+                        <button
+                          onClick={() => rejectMutation.mutate(s.id)}
+                          disabled={rejectMutation.isPending}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold text-red-600 shadow-[inset_0_0_0_1.3px_var(--bf-red)] hover:bg-red-600 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          {rejectMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <X className="size-3.5" />}
+                          Từ chối
+                        </button>
+                      </div>
+                      {approveMutation.isError && (
+                        <p className="text-[12.5px] font-bold text-[var(--bf-redt)]">
+                          {(approveMutation.error as { response?: { data?: { detail?: string } } }).response?.data?.detail ?? "Không duyệt được."}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Review info for processed suggestions */}
+                  {!isPending && s.review_note && (
+                    <div className="mt-3 bg-[var(--bf-card)] rounded-[12px] p-3">
+                      <p className="text-[12.5px] font-semibold text-[var(--bf-ink3)]">Ghi chú:</p>
+                      <p className="text-[13px] font-medium mt-0.5">{s.review_note}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {filtered.length === 0 && (
+        <div className="text-center py-8">
+          <p className="text-[13px] text-[var(--bf-ink3)] font-medium">
+            Không có đề xuất nào với bộ lọc &ldquo;{filterStatus}&rdquo;
+          </p>
+        </div>
+      )}
     </div>
   );
 }

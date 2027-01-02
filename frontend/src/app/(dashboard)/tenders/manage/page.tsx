@@ -196,7 +196,7 @@ export default function TenderManagePage() {
                       <p className="text-[13px] font-bold">{fmt(t.estimated_value)}</p>
                     </div>
 
-                    {/* Win % */}
+                    {/* Điều kiện dự thầu */}
                     <div className="text-right w-[50px] shrink-0">
                       {t.win_probability != null ? (
                         <span className={`text-[13px] font-bold ${
@@ -271,7 +271,7 @@ export default function TenderManagePage() {
                             </p>
                           </div>
                           <div>
-                            <p className="text-[11px] font-semibold text-[var(--bf-ink3)]">Win %</p>
+                            <p className="text-[11px] font-semibold text-[var(--bf-ink3)]">Điều kiện dự thầu</p>
                             <p className="text-[13px] font-bold mt-0.5">
                               {t.win_probability != null ? `${Math.round(t.win_probability * 100)}%` : "Chưa đánh giá"}
                             </p>

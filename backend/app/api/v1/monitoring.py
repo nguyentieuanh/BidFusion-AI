@@ -106,34 +106,40 @@ async def get_activity_summary(session: DBSession, admin: AdminUser) -> dict:
 
 
 PIPELINE_STEPS = {
-    "extract_toc": {"label": "Trích xuất mục lục", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
-    "extract_requirements": {"label": "Trích xuất tiêu chí", "supports": ["gemini"], "default_model": "V Pro"},
-    "match_evidence": {"label": "Đối chiếu từng tiêu chí", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
-    "calculate_win": {"label": "Tính xác suất trúng thầu", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
-    "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"], "default_model": "V Flash"},
+    "extract_toc": {"label": "Trích xuất mục lục", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 32000},
+    "extract_requirements": {"label": "Trích xuất tiêu chí", "supports": ["gemini"], "default_model": "V Pro", "default_max_tokens": 32000},
+    "classify_requirements": {"label": "Phân loại tiêu chí", "supports": ["smartbot"], "default_model": None, "default_max_tokens": 2000},
+    "match_evidence": {"label": "Đối chiếu từng tiêu chí", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 4000},
+    "calculate_win": {"label": "Tính xác suất trúng thầu", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 4000},
+    "reevaluate": {"label": "Đánh giá lại", "supports": ["gemini", "smartbot"], "default_model": "V Flash", "default_max_tokens": 4000},
 }
 
 # Default per-step providers
 _step_providers: dict[str, str] = {
     "extract_toc": "smartbot",
     "extract_requirements": "gemini",
+    "classify_requirements": "smartbot",
     "match_evidence": "smartbot",
     "calculate_win": "smartbot",
     "reevaluate": "smartbot",
 }
 
-# Per-step model alias override
+# Per-step overrides
 _step_models: dict[str, str] = {}
+_step_max_tokens: dict[str, int] = {}
 
 
 def get_step_provider(step: str) -> str:
-    """Get the provider for a specific pipeline step."""
     return _step_providers.get(step, settings.LLM_PROVIDER or "gemini")
 
 
 def get_step_model(step: str) -> str | None:
-    """Get the model alias for a specific pipeline step."""
     return _step_models.get(step, PIPELINE_STEPS.get(step, {}).get("default_model"))
+
+
+def get_step_max_tokens(step: str) -> int:
+    default = PIPELINE_STEPS.get(step, {}).get("default_max_tokens", 4000)
+    return _step_max_tokens.get(step, default)
 
 
 @router.get("/llm-provider")
@@ -150,6 +156,7 @@ async def get_llm_provider(admin: AdminUser) -> dict:
             "supports": step_info["supports"],
             "model_alias": model_alias,
             "model_name": MODEL_MAP.get(model_alias, model_alias),
+            "max_tokens": _step_max_tokens.get(step_key, step_info.get("default_max_tokens", 4000)),
         }
 
     return {
@@ -195,22 +202,53 @@ async def set_step_provider(data: LLMStepUpdate, admin: AdminUser) -> dict:
 
 class LLMStepModelUpdate(BaseModel):
     step: str
-    model_alias: str  # "V Flash", "V Swift", "V Pro"
+    model_alias: str | None = None
+    max_tokens: int | None = None
 
 
 @router.post("/llm-provider/model")
 async def set_step_model(data: LLMStepModelUpdate, admin: AdminUser) -> dict:
-    """Set which Gemini model alias a step uses."""
+    """Set model alias and/or max_tokens for a step."""
     if data.step not in PIPELINE_STEPS:
         return {"error": f"Step '{data.step}' không tồn tại"}
-    _step_models[data.step] = data.model_alias
+    if data.model_alias:
+        _step_models[data.step] = data.model_alias
+    if data.max_tokens is not None and data.max_tokens > 0:
+        _step_max_tokens[data.step] = data.max_tokens
     from app.agents.shared.llm_client import MODEL_MAP
+    alias = _step_models.get(data.step, PIPELINE_STEPS[data.step].get("default_model", "V Flash"))
     return {
-        "message": f"{data.step} → {data.model_alias} ({MODEL_MAP.get(data.model_alias, '?')})",
         "step": data.step,
-        "model_alias": data.model_alias,
-        "model_name": MODEL_MAP.get(data.model_alias, data.model_alias),
+        "model_alias": alias,
+        "model_name": MODEL_MAP.get(alias, alias),
+        "max_tokens": _step_max_tokens.get(data.step, PIPELINE_STEPS[data.step].get("default_max_tokens", 4000)),
     }
+
+
+@router.get("/embedding")
+async def get_embedding_config(admin: AdminUser) -> dict:
+    """Get current embedding model config."""
+    from app.agents.shared.rag_indexer import EMBED_MODEL, EMBED_DIM
+    return {"model": EMBED_MODEL, "dimensions": EMBED_DIM, "provider": "gemini"}
+
+
+@router.post("/embedding/test")
+async def test_embedding(admin: AdminUser) -> dict:
+    """Test embedding model."""
+    import time
+    try:
+        from google import genai
+        client = genai.Client(api_key=settings.API_KEY)
+        t0 = time.time()
+        result = client.models.embed_content(
+            model="gemini-embedding-001",
+            contents="Test embedding connection",
+        )
+        duration = round(time.time() - t0, 2)
+        dim = len(result.embeddings[0].values)
+        return {"success": True, "model": "gemini-embedding-001", "dimensions": dim, "duration_s": duration}
+    except Exception as e:
+        return {"success": False, "error": str(e)[:200]}
 
 
 class LLMDefaultUpdate(BaseModel):

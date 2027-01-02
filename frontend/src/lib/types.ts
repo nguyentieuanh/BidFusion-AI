@@ -34,3 +34,23 @@ export interface PaginatedParams {
   page?: number;
   page_size?: number;
 }
+
+export interface CapabilitySuggestion {
+  id: string;
+  company_id: string;
+  capability_type: string;
+  status: "pending" | "approved" | "rejected";
+  suggested_data: Record<string, unknown>;
+  summary: string;
+  confidence: number;
+  source_activity_id: string | null;
+  source_tender_id: string | null;
+  source_event_id: string | null;
+  evidence_text: string | null;
+  document_type: string | null;
+  approved_capability_id: string | null;
+  reviewed_by: string | null;
+  review_note: string | null;
+  created_at: string;
+  updated_at: string;
+}

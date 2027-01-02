@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.agents.registry import get_agent, list_agents
+from app.dependencies import CurrentUser
 
 router = APIRouter()
 
@@ -20,7 +21,7 @@ class AgentInvokeResponse(BaseModel):
 
 
 @router.get("/", summary="List available agents")
-async def list_available_agents() -> dict[str, list[str]]:
+async def list_available_agents(current_user: CurrentUser) -> dict[str, list[str]]:
     return {"agents": list_agents()}
 
 
@@ -32,6 +33,7 @@ async def list_available_agents() -> dict[str, list[str]]:
 async def invoke_agent(
     agent_name: str,
     request: AgentInvokeRequest,
+    current_user: CurrentUser,
 ) -> AgentInvokeResponse:
     try:
         graph = get_agent(agent_name)

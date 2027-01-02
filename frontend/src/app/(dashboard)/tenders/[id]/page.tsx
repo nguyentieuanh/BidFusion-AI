@@ -43,6 +43,7 @@ import {
   Check,
   Undo2,
   RefreshCw,
+  X,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -104,6 +105,10 @@ interface MatchingResult {
   raw_text: string;
   reevaluated_at?: string | null;
   previous_conclusion?: string | null;
+  concluded_by?: string | null;
+  ai_conclusion?: string | null;
+  conclusion_note?: string | null;
+  canonical_key?: string | null;
 }
 
 interface MatchingSummary {
@@ -131,8 +136,9 @@ interface CostInfo {
   total_calls: number;
   total_tokens: number;
   total_cost_usd: number;
-  elapsed_s: number;
-  by_model: Record<string, CostByModel>;
+  elapsed_s?: number;
+  total_duration_s?: number;
+  by_model?: Record<string, CostByModel>;
 }
 
 interface AIAnalysis {
@@ -339,7 +345,7 @@ function WinRing({ probability }: { probability: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[28px] font-semibold tracking-[-0.04em]" style={{ color }}>{pct}%</span>
-        <span className="text-[10px] font-medium text-[var(--bf-ink3)]">khả năng</span>
+        <span className="text-[10px] font-medium text-[var(--bf-ink3)]">điều kiện</span>
       </div>
     </div>
   );
@@ -357,7 +363,7 @@ const ANALYSIS_STEPS = [
   { key: "extract_requirements", label: "Bóc tách tiêu chí đánh giá" },
   { key: "index_capabilities", label: "Chỉ mục hồ sơ năng lực" },
   { key: "match_evidence", label: "Đối chiếu từng tiêu chí" },
-  { key: "calculate_win", label: "Tính khả năng trúng thầu" },
+  { key: "calculate_win", label: "Tính điều kiện dự thầu" },
 ];
 
 /* Map backend current_node → step index */
@@ -370,7 +376,7 @@ const NODE_TO_STEP: Record<string, number> = {
   calculate_win: 7, run_verify: 7, save_results: 8,
 };
 
-function AnalyzingOverlay({ analysisData }: { analysisData?: AnalysisResponse | null }) {
+function AnalyzingOverlay({ analysisData, elapsedSeconds = 0 }: { analysisData?: AnalysisResponse | null; elapsedSeconds?: number }) {
   /* Read real progress from API response */
   const progress = analysisData?.analysis && typeof analysisData.analysis === "object"
     ? (analysisData.analysis as Record<string, unknown>).progress as { current_node?: string; step?: number } | undefined
@@ -382,7 +388,7 @@ function AnalyzingOverlay({ analysisData }: { analysisData?: AnalysisResponse | 
   return (
     <div className="absolute inset-0 z-10 bg-[var(--bf-card)]/95 backdrop-blur-sm rounded-[22px] flex flex-col items-center justify-center text-center p-8">
       <div className="bf-orb mx-auto mb-4 bf-orb-live" />
-      <p className="text-[15px] font-bold mb-1">AI đang phân tích...</p>
+      <p className="text-[15px] font-bold mb-1">AI đang phân tích... {elapsedSeconds > 0 && <span className="text-[var(--bf-g)]">{elapsedSeconds}s</span>}</p>
       {currentNode && <p className="text-[12px] text-[var(--bf-ink3)] mb-3 font-medium">{currentNode}</p>}
       <div className="space-y-2 w-full max-w-[300px]">
         {ANALYSIS_STEPS.map((s, i) => (
@@ -452,6 +458,7 @@ function ExtractionTab({
   analysis: AIAnalysis | null;
   onSourceClick: (page: number, searchText?: string) => void;
 }) {
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const requirements = analysis?.requirements || [];
 
   /* Group requirements by group field */
@@ -509,16 +516,21 @@ function ExtractionTab({
     <div className="space-y-[14px]">
       {sortedGroups.map(([group, reqs]) => {
         const cfg = getGroupConfig(group);
+        const isCollapsed = collapsedGroups[group] ?? true;
         return (
           <div key={group} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-            <header className="flex items-center gap-2 mb-[14px]">
+            <header
+              className="flex items-center gap-2 cursor-pointer select-none"
+              onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group]: !isCollapsed }))}
+            >
               <span className="text-[var(--bf-g)]">{cfg.icon}</span>
-              <h2 className="text-[13px] font-bold tracking-wide">{cfg.title}</h2>
-              <span className="ml-auto text-[11px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-soft)] rounded-full px-2 py-[2px]">
+              <h2 className="text-[13px] font-bold tracking-wide flex-1">{cfg.title}</h2>
+              <span className="text-[11px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-soft)] rounded-full px-2 py-[2px]">
                 {reqs.length}
               </span>
+              {isCollapsed ? <ChevronDown className="size-4 text-[var(--bf-ink3)]" /> : <ChevronUp className="size-4 text-[var(--bf-ink3)]" />}
             </header>
-            <div className="space-y-2">
+            {!isCollapsed && <div className="space-y-2 mt-[14px]">
               {reqs.map((req) => (
                 <div key={req.id} className="rounded-[14px] bg-[var(--bf-soft)] p-3">
                   <div className="flex items-start gap-3">
@@ -540,12 +552,6 @@ function ExtractionTab({
                       {req.parsed_params && Object.keys(req.parsed_params).length > 0 && (
                         <ParsedParamsTags params={req.parsed_params} />
                       )}
-                      {/* Confidence */}
-                      {req.confidence > 0 && (
-                        <div className="mt-2 max-w-[180px]">
-                          <ConfidenceBar value={req.confidence} />
-                        </div>
-                      )}
                       {/* Max score */}
                       {req.max_score != null && (
                         <span className="inline-flex items-center rounded-full px-2 py-[2px] text-[11px] font-semibold bg-[var(--bf-vibg)] text-[var(--bf-vit)] mt-1.5">
@@ -556,7 +562,7 @@ function ExtractionTab({
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </div>
         );
       })}
@@ -578,18 +584,83 @@ function MatchingTab({
   tenderId: string;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [conclusionFilter, setConclusionFilter] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const matchingResults = analysis?.matching?.matching_results || [];
+  const filteredResults = conclusionFilter
+    ? matchingResults.filter((m: MatchingResult) => {
+        if (conclusionFilter === "Đạt") return isPass(m.conclusion);
+        if (conclusionFilter === "Không đạt") return m.conclusion === "Không đạt";
+        if (conclusionFilter === "Chưa đủ căn cứ") return !isPass(m.conclusion) && m.conclusion !== "Không đạt";
+        if (conclusionFilter === "gap") return !!m.gap;
+        return true;
+      })
+    : matchingResults;
   const summary = analysis?.matching?.summary;
   const winProb = analysis?.win_probability;
+
+  const [reevaluatingReqId, setReevaluatingReqId] = useState<string | null>(null);
+
+  const [isReevaluating, setIsReevaluating] = useState(false);
+  const [isForceRefreshing, setIsForceRefreshing] = useState(false);
 
   const reevaluateMutation = useMutation({
     mutationFn: async () => (await apiClient.post(`/tenders/${tenderId}/reevaluate`)).data,
     onSuccess: () => {
-      // Poll for updated results after a delay
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 8000);
-      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 15000);
+      setIsReevaluating(true);
+      // Poll until results updated
+      const poll = setInterval(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+      }, 5000);
+      setTimeout(() => { clearInterval(poll); setIsReevaluating(false); }, 60000);
+      // Also check earlier
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }).then(() => {
+          setIsReevaluating(false);
+        });
+      }, 15000);
     },
+  });
+
+  const forceRefreshMutation = useMutation({
+    mutationFn: async () => (await apiClient.post(`/tenders/${tenderId}/analyze?force_refresh=true`)).data,
+    onSuccess: () => {
+      setIsForceRefreshing(true);
+      const poll = setInterval(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+      }, 5000);
+      setTimeout(() => { clearInterval(poll); setIsForceRefreshing(false); }, 120000);
+    },
+  });
+
+  const overrideConclusionMutation = useMutation({
+    mutationFn: async ({ reqId, conclusion, note }: { reqId: string; conclusion: string; note?: string }) =>
+      (await apiClient.patch(`/tenders/${tenderId}/requirements/${reqId}/conclusion`, { conclusion, note })).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+    },
+  });
+
+  const cycleConclusion = (current: string) => {
+    if (isPass(current)) return "Không đạt";
+    if (current === "Không đạt") return "Chưa đủ căn cứ";
+    return "Đạt";
+  };
+
+  const reevaluateReqMutation = useMutation({
+    mutationFn: async (requirementId: string) => {
+      setReevaluatingReqId(requirementId);
+      return (await apiClient.post(`/tenders/${tenderId}/reevaluate/${requirementId}`)).data;
+    },
+    onSuccess: () => {
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] });
+        setReevaluatingReqId(null);
+      }, 6000);
+      setTimeout(() => queryClient.invalidateQueries({ queryKey: ["tender-analysis", tenderId] }), 12000);
+    },
+    onError: () => setReevaluatingReqId(null),
   });
 
   /* Empty state */
@@ -609,7 +680,7 @@ function MatchingTab({
           <div className="h-px bg-[var(--bf-line)] my-4" />
           <div className="rounded-[18px] bg-[var(--bf-g2)] p-5 text-center">
             <div className="bf-orb mx-auto mb-3" />
-            <p className="text-[13px] font-bold text-[var(--bf-gd)]">Khả năng trúng thầu</p>
+            <p className="text-[13px] font-bold text-[var(--bf-gd)]">Điều kiện dự thầu</p>
             <p className="text-[30px] font-semibold text-[var(--bf-g)] mt-1 tracking-[-0.04em]">&mdash; %</p>
             <p className="text-[12.5px] text-[var(--bf-ink3)] mt-1 font-medium">
               Nhấn &quot;Chạy AI phân tích&quot; để đánh giá
@@ -626,46 +697,57 @@ function MatchingTab({
       {summary && (
         <div className="bg-[var(--bf-card)] rounded-[22px] p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-center flex-1">
-              <p className="text-[20px] font-bold">{summary.total}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-ink3)]">Tổng</p>
-            </div>
-            <div className="text-center flex-1">
-              <p className="text-[20px] font-bold text-[var(--bf-gd)]">{summary.passed}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-gd)]">Đạt</p>
-            </div>
-            <div className="text-center flex-1">
-              <p className="text-[20px] font-bold text-[var(--bf-redt)]">{summary.failed}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-redt)]">Không đạt</p>
-            </div>
-            <div className="text-center flex-1">
-              <p className="text-[20px] font-bold text-[var(--bf-amt)]">{summary.insufficient || 0}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-amt)]">Chưa đủ căn cứ</p>
-            </div>
-            <div className="text-center flex-1">
-              <p className="text-[20px] font-bold text-[var(--bf-vit)]">{summary.gaps}</p>
-              <p className="text-[11px] font-semibold text-[var(--bf-vit)]">Có gap</p>
-            </div>
+            {[
+              { key: null, value: summary.total || 0, label: "Tổng", color: "" },
+              { key: "Đạt", value: summary.passed || 0, label: "Đạt", color: "var(--bf-gd)" },
+              { key: "Không đạt", value: summary.failed || 0, label: "Không đạt", color: "var(--bf-redt)" },
+              { key: "Chưa đủ căn cứ", value: summary.insufficient || 0, label: "Chưa đủ căn cứ", color: "var(--bf-amt)" },
+              { key: "gap", value: summary.gaps || 0, label: "Có gap", color: "var(--bf-vit)" },
+            ].map(({ key, value, label, color }) => (
+              <button
+                key={label}
+                onClick={() => setConclusionFilter(conclusionFilter === key ? null : key)}
+                className={`text-center flex-auto whitespace-nowrap cursor-pointer rounded-xl py-1 transition-all ${conclusionFilter === key ? "bg-[var(--bf-soft)] ring-2 ring-[var(--bf-g)]" : "hover:bg-[var(--bf-bg3)]"}`}
+              >
+                <p className="text-[20px] font-bold" style={{ color: color || undefined }}>{value}</p>
+                <p className="text-[11px] font-semibold" style={{ color: color || "var(--bf-ink3)" }}>{label}</p>
+              </button>
+            ))}
           </div>
-          {/* Reevaluate button */}
-          <div className="flex justify-end mt-3 pt-3 border-t border-[var(--bf-line)]">
+          {conclusionFilter && (
+            <div className="flex justify-center mt-2">
+              <button onClick={() => setConclusionFilter(null)} className="text-[11px] text-[var(--bf-g)] font-bold hover:underline cursor-pointer">
+                Bỏ lọc
+              </button>
+            </div>
+          )}
+          {/* Reevaluate + Force refresh buttons */}
+          <div className="flex justify-end gap-2 mt-3 pt-3 border-t border-[var(--bf-line)]">
             <button
-              onClick={() => reevaluateMutation.mutate()}
-              disabled={reevaluateMutation.isPending}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-vibg)] text-[var(--bf-vit)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
+              onClick={() => forceRefreshMutation.mutate()}
+              disabled={isForceRefreshing || isReevaluating || forceRefreshMutation.isPending}
+              title="Bóc tách lại PDF, không chạy lại đối chiếu"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-bg3)] text-[var(--bf-t2)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
             >
-              {reevaluateMutation.isPending ? (
+              {isForceRefreshing ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="size-3.5" />
               )}
-              {reevaluateMutation.isPending ? "Đang đánh giá lại..." : "Đánh giá lại với HSNL hiện tại"}
+              {isForceRefreshing ? "Đang bóc lại..." : "Bóc lại PDF"}
             </button>
-            {reevaluateMutation.isSuccess && (
-              <span className="ml-3 text-[12px] text-[var(--bf-g)] font-semibold self-center">
-                Đã gửi yêu cầu, kết quả cập nhật sau vài giây
-              </span>
-            )}
+            <button
+              onClick={() => reevaluateMutation.mutate()}
+              disabled={isReevaluating || isForceRefreshing || reevaluateMutation.isPending}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold bg-[var(--bf-vibg)] text-[var(--bf-vit)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {isReevaluating ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              {isReevaluating ? "Đang đối chiếu lại..." : "Chỉ đối chiếu lại"}
+            </button>
           </div>
         </div>
       )}
@@ -704,7 +786,7 @@ function MatchingTab({
       {/* Matching results — grouped by category */}
       {(() => {
         const groups: Record<string, MatchingResult[]> = {};
-        for (const mr of matchingResults) {
+        for (const mr of filteredResults) {
           const g = mr.category || "Khác";
           if (!groups[g]) groups[g] = [];
           groups[g].push(mr);
@@ -715,14 +797,19 @@ function MatchingTab({
 
         return sortedGroups.map(([group, items]) => {
           const cfg = getGroupConfig(group);
+          const isGroupCollapsed = collapsedGroups[group] ?? true;
           return (
             <div key={group} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-              <header className="flex items-center gap-2 mb-[14px]">
+              <header
+                className="flex items-center gap-2 cursor-pointer select-none"
+                onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group]: !isGroupCollapsed }))}
+              >
                 <span className="text-[var(--bf-g)]">{cfg.icon}</span>
                 <h2 className="text-[13px] font-bold tracking-wide flex-1">{cfg.title}</h2>
                 <span className="text-[12px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-n1)] rounded-full px-2 py-0.5">{items.length}</span>
+                {isGroupCollapsed ? <ChevronDown className="size-4 text-[var(--bf-ink3)]" /> : <ChevronUp className="size-4 text-[var(--bf-ink3)]" />}
               </header>
-              <div className="space-y-2">
+              {!isGroupCollapsed && <div className="space-y-2 mt-[14px]">
           {items.map((mr) => {
             const isExpanded = expandedId === mr.requirement_id;
             return (
@@ -734,8 +821,22 @@ function MatchingTab({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-mono font-bold text-[var(--bf-ink3)]">{mr.requirement_id}</span>
-                      {conclusionTag(mr.conclusion)}
-                      {mr.reevaluated_at && mr.previous_conclusion && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = cycleConclusion(mr.conclusion);
+                          overrideConclusionMutation.mutate({ reqId: mr.requirement_id, conclusion: next });
+                        }}
+                        disabled={overrideConclusionMutation.isPending}
+                        className="cursor-pointer hover:opacity-70 transition-opacity"
+                        title={`Click để đổi sang: ${cycleConclusion(mr.conclusion)}${mr.ai_conclusion && mr.ai_conclusion !== mr.conclusion ? ` (AI gốc: ${mr.ai_conclusion})` : ""}`}
+                      >
+                        {conclusionTag(mr.conclusion)}
+                      </button>
+                      {mr.concluded_by === "user" && (
+                        <span className="text-[9px] font-bold rounded-full px-1.5 py-0.5 bg-amber-100 text-amber-700">do User</span>
+                      )}
+                      {mr.reevaluated_at && mr.previous_conclusion && mr.previous_conclusion !== mr.conclusion && (
                         <span className="text-[10px] font-bold rounded-full px-1.5 py-0.5 bg-blue-100 text-blue-700 flex items-center gap-0.5" title={`Trước: ${mr.previous_conclusion}`}>
                           <RefreshCw className="size-2.5" />
                           {mr.previous_conclusion}→{isPass(mr.conclusion) ? "Đạt" : mr.conclusion}
@@ -781,12 +882,28 @@ function MatchingTab({
                         <p className="text-[12px] text-[var(--bf-redt)] leading-relaxed font-medium">{mr.gap}</p>
                       </div>
                     )}
+
+                    {/* Per-requirement re-evaluate button — only for non-pass */}
+                    {!isPass(mr.conclusion) && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); reevaluateReqMutation.mutate(mr.requirement_id); }}
+                        disabled={reevaluatingReqId === mr.requirement_id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold bg-[var(--bf-vibg)] text-[var(--bf-vit)] hover:opacity-80 transition-all disabled:opacity-50 cursor-pointer"
+                      >
+                        {reevaluatingReqId === mr.requirement_id ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="size-3" />
+                        )}
+                        {reevaluatingReqId === mr.requirement_id ? "Đang đánh giá lại..." : "Đánh giá lại tiêu chí này"}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
             );
           })}
-              </div>
+              </div>}
             </div>
           );
         });
@@ -797,21 +914,12 @@ function MatchingTab({
         <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
           <header className="flex items-center gap-2 mb-[14px]">
             <span className="text-[var(--bf-g)]"><Scale className="size-4" /></span>
-            <h2 className="text-[13px] font-bold tracking-wide">KHẢ NĂNG TRÚNG THẦU</h2>
+            <h2 className="text-[13px] font-bold tracking-wide">ĐIỀU KIỆN DỰ THẦU</h2>
           </header>
 
           <div className="flex items-center justify-center mb-4">
             <WinRing probability={winProb.win_probability} />
           </div>
-
-          {/* Confidence level */}
-          {winProb.confidence_level && (
-            <div className="flex justify-center mb-3">
-              <span className="inline-flex items-center rounded-full px-[11px] py-[3px] text-[12.5px] font-bold bg-[var(--bf-soft)] text-[var(--bf-ink2)]">
-                Độ tin cậy: {winProb.confidence_level}
-              </span>
-            </div>
-          )}
 
           {/* Reasoning */}
           <div className="bg-[var(--bf-soft)] rounded-[14px] p-3 mb-3">
@@ -868,10 +976,10 @@ function CostFooter({ cost, timings }: { cost: CostInfo; timings?: Record<string
   return (
     <div className="bg-[var(--bf-soft)] rounded-[16px] p-3 text-[11px] font-medium text-[var(--bf-ink3)]">
       <button onClick={() => setExpanded(!expanded)} className="flex items-center gap-4 w-full text-left hover:text-[var(--bf-ink)] transition-colors">
-        <span className="inline-flex items-center gap-1"><Zap className="size-3" />{cost.total_calls} calls</span>
-        <span className="inline-flex items-center gap-1"><Hash className="size-3" />{cost.total_tokens.toLocaleString()} tokens</span>
-        <span className="inline-flex items-center gap-1"><DollarSign className="size-3" />${cost.total_cost_usd.toFixed(4)}</span>
-        <span className="inline-flex items-center gap-1"><Clock className="size-3" />{cost.elapsed_s.toFixed(1)}s</span>
+        <span className="inline-flex items-center gap-1"><Zap className="size-3" />{cost.total_calls || 0} calls</span>
+        <span className="inline-flex items-center gap-1"><Hash className="size-3" />{(cost.total_tokens || 0).toLocaleString()} tokens</span>
+        <span className="inline-flex items-center gap-1"><DollarSign className="size-3" />${(cost.total_cost_usd || 0).toFixed(4)}</span>
+        <span className="inline-flex items-center gap-1"><Clock className="size-3" />{(cost.total_duration_s || cost.elapsed_s || 0).toFixed(1)}s</span>
         <ChevronDown className={`size-3 ml-auto transition-transform ${expanded ? "rotate-180" : ""}`} />
       </button>
       {expanded && (
@@ -881,11 +989,11 @@ function CostFooter({ cost, timings }: { cost: CostInfo; timings?: Record<string
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--bf-ink3)]">Chi phí theo model</span>
               <div className="mt-1 space-y-1">
-                {Object.entries(cost.by_model).map(([model, stats]) => (
+                {Object.entries(cost.by_model).map(([model, stats]: [string, any]) => (
                   <div key={model} className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold text-[var(--bf-ink)] min-w-[140px]">{model}</span>
-                    <span>{stats.calls} calls</span>
-                    <span>${stats.cost_usd.toFixed(4)}</span>
+                    <span>{stats?.calls || 0} calls</span>
+                    <span>${(stats?.cost_usd || 0).toFixed(4)}</span>
                   </div>
                 ))}
               </div>
@@ -958,6 +1066,7 @@ function ActivitiesTab({
 }) {
   const queryClient = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newPriority, setNewPriority] = useState("medium");
@@ -975,6 +1084,7 @@ function ActivitiesTab({
   const [completeLoading, setCompleteLoading] = useState<Record<string, boolean>>({});
   const [completeError, setCompleteError] = useState<Record<string, string | null>>({});
   const [dragOver, setDragOver] = useState<Record<string, boolean>>({});
+  const [justCompleted, setJustCompleted] = useState<{ requirementId: string; title: string } | null>(null);
 
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const noteFileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -1065,14 +1175,24 @@ function ActivitiesTab({
     activityId: string,
     completionType: string,
     completionNote?: string,
+    skipEmbedding?: boolean,
   ) => {
     setCompleteLoading((prev) => ({ ...prev, [activityId]: true }));
     setCompleteError((prev) => ({ ...prev, [activityId]: null }));
     try {
       const payload: Record<string, unknown> = { completion_type: completionType };
       if (completionNote) payload.completion_note = completionNote;
+      if (skipEmbedding) payload.skip_embedding = true;
       await apiClient.post(`/tenders/${tenderId}/activities/${activityId}/complete`, payload);
       invalidateActivities();
+      // Find the activity to get its requirement_id for the reevaluate banner
+      const completedActivity = activities.find(a => a.id === activityId);
+      if (completedActivity?.requirement_id && !skipEmbedding) {
+        setJustCompleted({
+          requirementId: completedActivity.requirement_id,
+          title: completedActivity.title,
+        });
+      }
       setActiveMode((prev) => ({ ...prev, [activityId]: null }));
       setUploadFile((prev) => ({ ...prev, [activityId]: null }));
       setUploadResult((prev) => ({ ...prev, [activityId]: null }));
@@ -1149,6 +1269,27 @@ function ActivitiesTab({
         </div>
       )}
 
+      {/* Reevaluate suggestion banner — after completing an activity */}
+      {justCompleted && (
+        <div className="bg-[var(--bf-vibg)] rounded-[18px] p-4 flex items-center gap-3">
+          <Sparkles className="size-5 text-[var(--bf-vit)] shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-bold text-[var(--bf-vit)]">
+              Bạn vừa bổ sung bằng chứng cho {justCompleted.requirementId}
+            </p>
+            <p className="text-[12px] text-[var(--bf-ink2)] font-medium mt-0.5">
+              Chuyển sang tab &quot;Đối chiếu&quot; và bấm &quot;Đánh giá lại&quot; để cập nhật kết quả.
+            </p>
+          </div>
+          <button
+            onClick={() => setJustCompleted(null)}
+            className="size-6 rounded-full grid place-items-center text-[var(--bf-ink3)] hover:bg-white/30 shrink-0 cursor-pointer"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Action buttons */}
       <div className="flex items-center gap-2">
         <button
@@ -1158,20 +1299,21 @@ function ActivitiesTab({
           <Plus className="size-3.5" />
           Thêm việc
         </button>
-        {activities.length === 0 && (
-          <button
-            onClick={() => generateMutation.mutate()}
-            disabled={generateMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3 py-[6px] rounded-full font-semibold text-[12.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60"
-          >
-            {generateMutation.isPending ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="size-3.5" />
-            )}
-            Tạo từ AI
-          </button>
-        )}
+        <button
+          onClick={() => {
+            if (activities.length > 0 && !confirm("Xóa tất cả việc AI đã tạo và tạo lại?")) return;
+            generateMutation.mutate();
+          }}
+          disabled={generateMutation.isPending}
+          className="inline-flex items-center gap-1.5 px-3 py-[6px] rounded-full font-semibold text-[12.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60 cursor-pointer"
+        >
+          {generateMutation.isPending ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <Sparkles className="size-3.5" />
+          )}
+          {activities.length > 0 ? "Tạo lại từ AI" : "Tạo từ AI"}
+        </button>
       </div>
 
       {/* Inline add form */}
@@ -1236,16 +1378,21 @@ function ActivitiesTab({
       {sortedGroups.map(([group, items]) => {
         const cfg = getGroupConfig(group);
         const doneCount = items.filter((a) => a.status.toLowerCase() === "done").length;
+        const isGroupCollapsed = collapsedGroups[group] ?? true;
         return (
           <div key={group} className="bg-[var(--bf-card)] rounded-[22px] p-5">
-            <header className="flex items-center gap-2 mb-[14px]">
+            <header
+              className="flex items-center gap-2 cursor-pointer select-none"
+              onClick={() => setCollapsedGroups((prev) => ({ ...prev, [group]: !isGroupCollapsed }))}
+            >
               <span className="text-[var(--bf-g)]">{cfg.icon}</span>
               <h2 className="text-[13px] font-bold tracking-wide flex-1">{cfg.title}</h2>
               <span className="text-[11px] font-bold text-[var(--bf-ink3)] bg-[var(--bf-soft)] rounded-full px-2 py-[2px]">
                 {doneCount}/{items.length}
               </span>
+              {isGroupCollapsed ? <ChevronDown className="size-4 text-[var(--bf-ink3)]" /> : <ChevronUp className="size-4 text-[var(--bf-ink3)]" />}
             </header>
-            <div className="space-y-2">
+            {!isGroupCollapsed && <div className="space-y-2 mt-[14px]">
               {items.map((activity) => {
                 const isDone = activity.status.toLowerCase() === "done";
                 const isExpanded = expandedId === activity.id;
@@ -1270,20 +1417,28 @@ function ActivitiesTab({
                           )}
                           {priorityBadge(activity.priority)}
                           {activity.source_page != null && activity.source_page > 0 && (
-                            <SourceButton page={activity.source_page} onClick={onSourceClick} />
+                            <SourceButton page={activity.source_page} searchText={activity.requirement_text || undefined} onClick={onSourceClick} />
                           )}
                           {activity.ai_generated && (
                             <span className="text-[10px] font-bold text-[var(--bf-vit)] bg-[var(--bf-vibg)] rounded-full px-1.5 py-[1px]">AI</span>
                           )}
                         </div>
-                        <button
-                          onClick={() => setExpandedId(isExpanded ? null : activity.id)}
-                          className="text-left w-full"
+                        {/* Title — 2 lines collapsed, full when expanded */}
+                        <p
+                          className={`text-[12.5px] font-medium leading-relaxed ${isDone ? "line-through text-[var(--bf-ink3)]" : "text-[var(--bf-ink)]"}`}
+                          style={!isExpanded ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined}
                         >
-                          <p className={`text-[12.5px] font-medium leading-relaxed ${isDone ? "line-through text-[var(--bf-ink3)]" : "text-[var(--bf-ink)]"}`}>
-                            {activity.title}
+                          {activity.title}
+                        </p>
+                        {/* Description + evidence — always visible */}
+                        {activity.description && (
+                          <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium mt-1.5">{activity.description}</p>
+                        )}
+                        {activity.evidence_needed && (
+                          <p className="text-[11.5px] text-[var(--bf-ink3)] font-medium mt-1">
+                            <span className="font-bold">Hồ sơ:</span> {activity.evidence_needed}
                           </p>
-                        </button>
+                        )}
                       </div>
                       {/* Expand toggle */}
                       <button
@@ -1298,21 +1453,9 @@ function ActivitiesTab({
                       </button>
                     </div>
 
-                    {/* Expanded details */}
+                    {/* Expanded — AI reasoning + completion actions */}
                     {isExpanded && (
                       <div className="px-3 pb-3 pl-[42px] space-y-2">
-                        {activity.description && (
-                          <div className="bg-white/60 rounded-[10px] p-3">
-                            <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Mô tả</p>
-                            <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{activity.description}</p>
-                          </div>
-                        )}
-                        {activity.evidence_needed && (
-                          <div className="bg-white/60 rounded-[10px] p-3">
-                            <p className="text-[11px] font-bold text-[var(--bf-ink3)] uppercase tracking-wide mb-1">Hồ sơ cần chuẩn bị</p>
-                            <p className="text-[12px] text-[var(--bf-ink2)] leading-relaxed font-medium">{activity.evidence_needed}</p>
-                          </div>
-                        )}
                         {activity.ai_reasoning && (
                           <div className="bg-[var(--bf-vibg)] rounded-[10px] p-3">
                             <p className="text-[11px] font-bold text-[var(--bf-vit)] uppercase tracking-wide mb-1">AI Reasoning</p>
@@ -1434,12 +1577,16 @@ function ActivitiesTab({
                                     <p className="text-[12px] font-semibold text-[var(--bf-ink2)]">
                                       {"Kéo thả file hoặc bấm để chọn"}
                                     </p>
+                                    <p className="text-[11px] text-[var(--bf-ink3)] mt-0.5">
+                                      {"Chỉ hỗ trợ định dạng PDF"}
+                                    </p>
                                     {uploadFile[aId] && (
                                       <p className="text-[11px] font-medium text-[var(--bf-g)] mt-1">{uploadFile[aId]!.name}</p>
                                     )}
                                     <input
                                       ref={(el) => { fileInputRefs.current[aId] = el; }}
                                       type="file"
+                                      accept=".pdf"
                                       className="hidden"
                                       onChange={(e) => {
                                         const f = e.target.files?.[0];
@@ -1519,6 +1666,11 @@ function ActivitiesTab({
                                               {suggest.mismatch_warning}
                                             </p>
                                           )}
+                                          {suggest.relevance_reason && (
+                                            <p className="text-[11.5px] text-[#9a3412] leading-relaxed mb-1">
+                                              <span className="font-semibold">{"Lý do: "}</span>{suggest.relevance_reason}
+                                            </p>
+                                          )}
                                         </div>
                                         <div className="flex items-center gap-2">
                                           <button
@@ -1533,7 +1685,7 @@ function ActivitiesTab({
                                             {"Upload file khác"}
                                           </button>
                                           <button
-                                            onClick={() => handleComplete(aId, "file_upload", editDesc[aId] || suggest.description)}
+                                            onClick={() => handleComplete(aId, "file_upload", editDesc[aId] || suggest.description, true)}
                                             disabled={completeLoading[aId]}
                                             className="inline-flex items-center gap-1.5 px-3 py-[5px] rounded-full text-[12px] font-semibold bg-[#fb923c] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60"
                                           >
@@ -1547,18 +1699,21 @@ function ActivitiesTab({
                                   /* is_relevant === null */
                                   return (
                                     <div className="space-y-2">
-                                      <div className="rounded-[12px] p-3 bg-[var(--bf-soft)] border border-[var(--bf-line)]">
+                                      <div className="rounded-[12px] p-3 bg-[#fefce8] border border-[#facc15]/30">
                                         <div className="flex items-center gap-2 mb-2">
-                                          <MinusCircle className="size-4 text-[var(--bf-ink3)]" />
-                                          <span className="text-[12.5px] font-bold text-[var(--bf-ink2)]">
+                                          <AlertTriangle className="size-4 text-[#ca8a04]" />
+                                          <span className="text-[12.5px] font-bold text-[#a16207]">
                                             {"Không nhận dạng được"}
                                           </span>
                                         </div>
+                                        <p className="text-[11.5px] text-[#a16207] font-medium mb-2">
+                                          {"AI không đọc được nội dung file. Vui lòng nhập mô tả thủ công."}
+                                        </p>
                                         <textarea
                                           value={editDesc[aId] || ""}
                                           onChange={(e) => setEditDesc((prev) => ({ ...prev, [aId]: e.target.value }))}
                                           rows={2}
-                                          className="w-full rounded-[8px] bg-white/60 px-3 py-2 text-[12px] font-medium outline-none focus:ring-2 focus:ring-[var(--bf-g)] resize-none"
+                                          className="w-full rounded-[8px] bg-white/80 px-3 py-2 text-[12px] font-medium outline-none focus:ring-2 focus:ring-[#facc15] resize-none"
                                           placeholder="Nhập mô tả thủ công..."
                                         />
                                       </div>
@@ -1648,7 +1803,7 @@ function ActivitiesTab({
                   </div>
                 );
               })}
-            </div>
+            </div>}
           </div>
         );
       })}
@@ -1681,19 +1836,43 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
 
   /* ---- AI Analysis ---- */
   const [isPolling, setIsPolling] = useState(false);
+  const [analyzeStartTime, setAnalyzeStartTime] = useState<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // Timer for elapsed seconds during analysis
+  useEffect(() => {
+    if (!analyzeStartTime) { setElapsedSeconds(0); return; }
+    const interval = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - analyzeStartTime) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [analyzeStartTime]);
 
   const { data: analysisData, refetch: refetchAnalysis } = useQuery<AnalysisResponse>({
     queryKey: ["tender-analysis", id],
-    queryFn: async () => (await apiClient.get(`/tenders/${id}/analysis`)).data,
-    refetchInterval: isPolling ? 3000 : false,
+    queryFn: async () => {
+      const res = (await apiClient.get(`/tenders/${id}/analysis`)).data;
+      // Detect completion directly in queryFn — no useEffect delay
+      if (isPolling && !isAnalyzingStatus(res.status)) {
+        setIsPolling(false);
+        setAnalyzeStartTime(null);
+        // Schedule fresh refetch after state update
+        setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: ["tender", id] });
+          queryClient.invalidateQueries({ queryKey: ["tender-analysis", id] });
+        }, 100);
+      }
+      // Auto-start polling if page loaded mid-analysis
+      if (!isPolling && isAnalyzingStatus(res.status)) {
+        setIsPolling(true);
+        if (!analyzeStartTime) setAnalyzeStartTime(Date.now());
+      }
+      return res;
+    },
+    refetchInterval: isPolling ? 2000 : false,
+    staleTime: 0,
+    gcTime: 0,
   });
-
-  /* Stop polling when status is no longer "analyzing" */
-  useEffect(() => {
-    if (analysisData && !isAnalyzingStatus(analysisData.status)) {
-      setIsPolling(false);
-    }
-  }, [analysisData]);
 
   /* ---- Trigger AI analysis ---- */
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
@@ -1703,6 +1882,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
     onSuccess: () => {
       setAnalyzeError(null);
       setIsPolling(true);
+      setAnalyzeStartTime(Date.now());
       refetchAnalysis();
       queryClient.invalidateQueries({ queryKey: ["tender", id] });
     },
@@ -1712,31 +1892,6 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
       setAnalyzeError(msg);
     },
   });
-
-  /* ---- Deactivate tender ---- */
-  const [deactivateOpen, setDeactivateOpen] = useState(false);
-  const [deactivateReason, setDeactivateReason] = useState("");
-
-  const deactivateMutation = useMutation({
-    mutationFn: async (reason: string) =>
-      (await apiClient.post(`/tenders/${id}/deactivate`, { reason })).data,
-    onSuccess: () => {
-      setDeactivateOpen(false);
-      setDeactivateReason("");
-      queryClient.invalidateQueries({ queryKey: ["tender", id] });
-      queryClient.invalidateQueries({ queryKey: ["tenders"] });
-    },
-  });
-
-  const reactivateMutation = useMutation({
-    mutationFn: async () => (await apiClient.post(`/tenders/${id}/reactivate`)).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tender", id] });
-      queryClient.invalidateQueries({ queryKey: ["tenders"] });
-    },
-  });
-
-  const isDeactivated = tender?.status?.toLowerCase() === "no_bid";
 
   /* ---- Edit tender info ---- */
   const [editOpen, setEditOpen] = useState(false);
@@ -1802,7 +1957,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
 
   /* Build PDF URL with page + search fragment */
   const basePdfUrl = mounted && token
-    ? `${process.env.NEXT_PUBLIC_API_URL}/tenders/${id}/pdf?token=${token}`
+    ? `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/tenders/${id}/pdf?token=${token}`
     : null;
   const pdfFragment = (() => {
     if (!pdfPage) return "";
@@ -1882,7 +2037,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
               <>
                 <span>&middot;</span>
                 <span className="font-bold text-[var(--bf-g)]">
-                  {Math.round(analysisData.win_probability * 100)}% khả năng trúng
+                  {Math.round(analysisData.win_probability * 100)}% điều kiện dự thầu
                 </span>
               </>
             )}
@@ -1902,74 +2057,10 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
             ) : (
               <Brain className="size-[18px]" />
             )}
-            {isAnalyzing ? "AI đang phân tích..." : "Chạy AI phân tích"}
+            {isAnalyzing ? `AI đang phân tích... ${elapsedSeconds > 0 ? `${elapsedSeconds}s` : ""}` : "Chạy AI phân tích"}
           </button>
-          {isDeactivated ? (
-            <button
-              onClick={() => reactivateMutation.mutate()}
-              disabled={reactivateMutation.isPending}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-g)] shadow-[inset_0_0_0_1.3px_var(--bf-g)] hover:bg-[var(--bf-g)] hover:text-white transition-all duration-200 cursor-pointer"
-            >
-              Theo dõi lại
-            </button>
-          ) : (
-            <button
-              onClick={() => setDeactivateOpen(true)}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-card)] text-[var(--bf-redt)] shadow-[inset_0_0_0_1.3px_var(--bf-redt)] hover:bg-[var(--bf-redt)] hover:text-white transition-all duration-200 cursor-pointer"
-            >
-              Bỏ theo dõi
-            </button>
-          )}
         </div>
       </div>
-
-      {/* Deactivated banner */}
-      {isDeactivated && tender && (
-        <div className="rounded-[14px] p-[14px_18px] bg-[var(--bf-redbg)] flex items-start gap-3">
-          <XCircle className="size-5 text-[var(--bf-redt)] shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="text-[14px] font-bold text-[var(--bf-redt)]">Đã bỏ theo dõi</p>
-            {tender.decision_reason && (
-              <p className="text-[13px] font-medium text-[var(--bf-redt)] mt-1 opacity-80">
-                Lý do: {tender.decision_reason}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Deactivate dialog */}
-      {deactivateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setDeactivateOpen(false)}>
-          <div className="bg-[var(--bf-card)] rounded-[22px] p-6 w-full max-w-[440px] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-[17px] font-bold mb-1">Bỏ theo dõi gói thầu</h3>
-            <p className="text-[13px] text-[var(--bf-ink2)] font-medium mb-4">
-              Gói thầu sẽ không hiển thị trong danh sách theo dõi. Bạn có thể theo dõi lại bất cứ lúc nào.
-            </p>
-            <textarea
-              value={deactivateReason}
-              onChange={(e) => setDeactivateReason(e.target.value)}
-              placeholder="Nhập lý do bỏ theo dõi..."
-              className="w-full h-24 rounded-[12px] border border-[var(--bf-line)] bg-[var(--bf-soft)] px-4 py-3 text-[13px] font-medium focus:outline-none focus:ring-2 focus:ring-[var(--bf-redt)] resize-none"
-            />
-            <div className="flex justify-end gap-2 mt-4">
-              <button
-                onClick={() => setDeactivateOpen(false)}
-                className="px-4 py-2 rounded-full text-[13px] font-bold text-[var(--bf-ink2)] hover:bg-[var(--bf-soft)] transition-colors cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={() => deactivateReason.trim() && deactivateMutation.mutate(deactivateReason.trim())}
-                disabled={!deactivateReason.trim() || deactivateMutation.isPending}
-                className="px-5 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-redt)] text-white hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                {deactivateMutation.isPending ? "Đang xử lý..." : "Xác nhận bỏ theo dõi"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Edit tender info modal */}
       {editOpen && (
@@ -2116,7 +2207,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
           {/* Scrollable content area */}
           <div className="flex-1 overflow-y-auto min-h-0 relative">
             {/* Analyzing overlay */}
-            {isAnalyzing && <AnalyzingOverlay analysisData={analysisData} />}
+            {isAnalyzing && <AnalyzingOverlay analysisData={analysisData} elapsedSeconds={elapsedSeconds} />}
 
             {activeTab === "extraction" && (
               <ExtractionTab

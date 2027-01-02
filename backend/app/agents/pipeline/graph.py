@@ -9,8 +9,10 @@ Flow:
 Each stage is a sub-graph with its own typed state.
 The main graph maps state between sub-graphs.
 """
+import hashlib
 import json
 import logging
+import re
 import sys
 import tempfile
 import time
@@ -64,16 +66,19 @@ def node_load_data(state: PipelineState) -> dict:
 
         work_dir = Path(tempfile.mkdtemp(prefix=f"bf_{state['tender_id'][:8]}_"))
 
-        # Download all PDFs
+        # Download all PDFs + compute SHA-256 hash
         pdf_files = []
         for file_name, file_path in doc_rows:
             pdf_data = minio_client.download_file(file_path)
             local_path = work_dir / file_name
             local_path.write_bytes(pdf_data)
+            file_hash = hashlib.sha256(pdf_data).hexdigest()
             pdf_files.append({
                 "file_name": file_name,
                 "file_path": file_path,
                 "local_path": str(local_path),
+                "file_hash": file_hash,
+                "file_size": len(pdf_data),
             })
 
         # Route PDFs (single file → skip routing)
@@ -123,6 +128,86 @@ def _update_progress(tender_id: str, current_node: str, step: int, total_steps: 
         engine.dispose()
 
 
+# ============================================================
+# Stage 1 Cache — SHA-256 file hash
+# ============================================================
+
+def _lookup_extraction_cache(file_hash: str) -> dict | None:
+    """Look up cached Stage 1 results by SHA-256 hash. Returns dict or None."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+    from app.config import settings
+
+    engine = create_engine(
+        settings.DATABASE_URL_SYNC.replace("postgresql://", "postgresql+psycopg2://"),
+        echo=False,
+    )
+    try:
+        with Session(engine) as session:
+            row = session.execute(text(
+                "SELECT total_pages, extraction_method, toc, requirements, "
+                "tender_info, markdown_content, pdf_role "
+                "FROM document_extractions WHERE file_hash = :h"
+            ), {"h": file_hash}).fetchone()
+            if not row:
+                return None
+            return {
+                "total_pages": row[0],
+                "extraction_method": row[1],
+                "toc": row[2],
+                "requirements": row[3] or [],
+                "tender_info": row[4] or {},
+                "markdown_content": row[5],
+                "pdf_role": row[6],
+            }
+    except Exception as e:
+        logger.warning(f"[cache] Lookup failed: {e}")
+        return None
+    finally:
+        engine.dispose()
+
+
+def _save_extraction_cache(
+    file_hash: str, file_name: str, file_size: int, pdf_role: str,
+    total_pages: int | None, extraction_method: str | None,
+    toc: dict | None, requirements: list | None,
+    tender_info: dict | None, markdown_content: str | None,
+) -> None:
+    """Store Stage 1 results for future reuse by any tender/company."""
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+    from app.config import settings
+    import uuid as _uuid
+
+    engine = create_engine(
+        settings.DATABASE_URL_SYNC.replace("postgresql://", "postgresql+psycopg2://"),
+        echo=False,
+    )
+    try:
+        with Session(engine) as session:
+            session.execute(text(
+                "INSERT INTO document_extractions "
+                "(id, file_hash, file_name, file_size, total_pages, extraction_method, "
+                "toc, requirements, tender_info, markdown_content, pdf_role, created_at, updated_at) "
+                "VALUES (:id, :h, :fn, :fs, :tp, :em, :toc, :req, :ti, :md, :role, now(), now()) "
+                "ON CONFLICT (file_hash) DO UPDATE SET "
+                "requirements = :req, tender_info = :ti, toc = :toc, updated_at = now()"
+            ), {
+                "id": str(_uuid.uuid4()), "h": file_hash, "fn": file_name, "fs": file_size,
+                "tp": total_pages, "em": extraction_method,
+                "toc": json.dumps(toc, ensure_ascii=False, default=str) if toc else None,
+                "req": json.dumps(requirements, ensure_ascii=False, default=str) if requirements else None,
+                "ti": json.dumps(tender_info, ensure_ascii=False, default=str) if tender_info else None,
+                "md": markdown_content, "role": pdf_role,
+            })
+            session.commit()
+            logger.info(f"[cache] Saved: {file_name} hash={file_hash[:12]}")
+    except Exception as e:
+        logger.warning(f"[cache] Save failed: {e}")
+    finally:
+        engine.dispose()
+
+
 def node_run_understand(state: PipelineState) -> dict:
     from app.agents.understanding.graph import build_understand_graph
 
@@ -137,9 +222,42 @@ def node_run_understand(state: PipelineState) -> dict:
 
     for pdf in pdf_files:
         role = pdf.get("role", "hsmt")
+        file_hash = pdf.get("file_hash", "")
+
+        # ── Check Stage 1 cache ──
+        cached = _lookup_extraction_cache(file_hash) if file_hash else None
+        if cached:
+            logger.info(f"[cache HIT] {pdf['file_name']} hash={file_hash[:12]} → skip Stage 1")
+            # Restore markdown to work_dir
+            md_path = Path(state["work_dir"]) / f"{Path(pdf['file_name']).stem}.md"
+            if cached["markdown_content"]:
+                md_path.write_text(cached["markdown_content"], encoding="utf-8")
+
+            if role == "hsmt":
+                primary_sub_state = {
+                    "markdown_path": str(md_path),
+                    "total_pages": cached["total_pages"],
+                    "extraction_method": cached["extraction_method"],
+                    "toc": cached["toc"],
+                    "requirements": cached["requirements"],
+                    "node_timings": {"extract_pdf": 0, "extract_toc": 0, "extract_requirements": 0},
+                }
+                all_requirements.extend(cached["requirements"])
+            elif role == "thong_bao":
+                tender_info = cached.get("tender_info") or {}
+            elif role == "ky_thuat":
+                kt_reqs = cached["requirements"]
+                offset = len(all_requirements)
+                for i, req in enumerate(kt_reqs):
+                    req["id"] = f"KT-{offset + i + 1:03d}"
+                    req["group"] = req.get("group") or "Kỹ thuật"
+                all_requirements.extend(kt_reqs)
+            continue
+
+        # ── Cache MISS — run Stage 1 ──
+        logger.info(f"[cache MISS] {pdf['file_name']} hash={file_hash[:12] if file_hash else '?'}")
 
         if role == "hsmt":
-            # Main HSMT → full pipeline (PDF → TOC → requirements)
             logger.info(f"[understand] Processing HSMT: {pdf['file_name']}")
             sub_graph = build_understand_graph().compile()
             sub_state = sub_graph.invoke({
@@ -151,13 +269,31 @@ def node_run_understand(state: PipelineState) -> dict:
             primary_sub_state = sub_state
             all_requirements.extend(sub_state.get("requirements", []))
 
+            # Save to cache
+            md_content = None
+            if sub_state.get("markdown_path"):
+                md_content = Path(sub_state["markdown_path"]).read_text(encoding="utf-8")
+            _save_extraction_cache(
+                file_hash=file_hash, file_name=pdf["file_name"],
+                file_size=pdf.get("file_size", 0), pdf_role=role,
+                total_pages=sub_state.get("total_pages"),
+                extraction_method=sub_state.get("extraction_method"),
+                toc=sub_state.get("toc"), requirements=sub_state.get("requirements"),
+                tender_info=None, markdown_content=md_content,
+            )
+
         elif role == "thong_bao":
-            # Thông báo mời thầu → extract tender metadata
             logger.info(f"[understand] Processing TBMT: {pdf['file_name']}")
             tender_info = _extract_tender_info(pdf["local_path"], state["work_dir"])
+            _save_extraction_cache(
+                file_hash=file_hash, file_name=pdf["file_name"],
+                file_size=pdf.get("file_size", 0), pdf_role=role,
+                total_pages=None, extraction_method=None,
+                toc=None, requirements=None,
+                tender_info=tender_info, markdown_content=None,
+            )
 
         elif role == "ky_thuat":
-            # Yêu cầu kỹ thuật → extract as additional requirements
             logger.info(f"[understand] Processing KT: {pdf['file_name']}")
             sub_graph = build_understand_graph().compile()
             sub_state = sub_graph.invoke({
@@ -166,13 +302,24 @@ def node_run_understand(state: PipelineState) -> dict:
                 "errors": [],
                 "node_timings": {},
             })
-            # Merge requirements, offset IDs to avoid collision
             kt_reqs = sub_state.get("requirements", [])
             offset = len(all_requirements)
             for i, req in enumerate(kt_reqs):
                 req["id"] = f"KT-{offset + i + 1:03d}"
                 req["group"] = req.get("group") or "Kỹ thuật"
             all_requirements.extend(kt_reqs)
+
+            md_content = None
+            if sub_state.get("markdown_path"):
+                md_content = Path(sub_state["markdown_path"]).read_text(encoding="utf-8")
+            _save_extraction_cache(
+                file_hash=file_hash, file_name=pdf["file_name"],
+                file_size=pdf.get("file_size", 0), pdf_role=role,
+                total_pages=sub_state.get("total_pages"),
+                extraction_method=sub_state.get("extraction_method"),
+                toc=sub_state.get("toc"), requirements=kt_reqs,
+                tender_info=None, markdown_content=md_content,
+            )
 
         else:
             logger.info(f"[understand] Skipping: {pdf['file_name']} (role={role})")
@@ -212,18 +359,105 @@ TENDER_INFO_PROMPT = (
     'Chỉ điền giá trị tìm thấy, để "" nếu không có. gia_tri_du_kien và bao_dam_du_thau là số VND.\n\n'
 )
 
+# ── HSMT section extraction ──
+# Theo Luật Đấu thầu 2023 + TT01/2024, HSMT chuẩn gồm 8 chương.
+# Thông tin chung nằm ở 2 nơi:
+#   1. Cover (trang 1-2): tên gói thầu, mã TBMT, dự án
+#   2. Chương II - Bảng dữ liệu đấu thầu (BDL): TẤT CẢ giá trị cụ thể
+#      (E-CDNT 1.1=chủ đầu tư, 1.2=tên gói, 3=nguồn vốn, 10=BĐDT, 14=TG thực hiện...)
+# Chương I chỉ là template chung, ghi "quy định tại E-BDL" → bỏ qua.
+
+_BDL_HEADER_RE = re.compile(
+    r"^#{1,3}\s+(?:Chương\s*II\b|BẢNG DỮ LIỆU|Bảng dữ liệu)",
+)
+_NEXT_CHAPTER_RE = re.compile(
+    r"^#{1,3}\s+(?:Chương\s*III\b|TIÊU CHUẨN ĐÁNH GIÁ|Tiêu chuẩn đánh giá)",
+)
+_PAGE_RE = re.compile(r"^#\s*Trang\s+(\d+)")
+
+
+def _extract_cover_and_bdl(md_text: str, max_chars: int = 18000) -> tuple[str, str]:
+    """Extract cover pages (1-2) + Chương II BDL section from HSMT markdown.
+
+    Returns (extracted_text, method_label).
+    If BDL not found, returns cover + first 15K chars as fallback.
+    """
+    lines = md_text.split("\n")
+
+    # Pass 1: find page boundaries, BDL start/end line indices
+    page_line_starts: dict[int, int] = {}  # page_number → first_line_idx
+    bdl_start: int | None = None
+    bdl_end: int | None = None
+
+    for i, line in enumerate(lines):
+        pm = _PAGE_RE.match(line)
+        if pm:
+            page_num = int(pm.group(1))
+            if page_num not in page_line_starts:
+                page_line_starts[page_num] = i
+
+        if _BDL_HEADER_RE.match(line):
+            # Verify this is the real BDL section by looking for E-CDNT
+            # references in the next ~20 lines. TOC/description entries
+            # won't have these structured field codes.
+            has_ecdnt = False
+            for j in range(i + 1, min(i + 20, len(lines))):
+                if re.search(r"E-CDNT|Tên\s+(?:Chủ đầu tư|gói thầu)", lines[j]):
+                    has_ecdnt = True
+                    break
+            if has_ecdnt:
+                bdl_start = i
+        elif bdl_start is not None and bdl_end is None and _NEXT_CHAPTER_RE.match(line):
+            bdl_end = i
+
+    # Cover = trang 1-2
+    cover_end = page_line_starts.get(3, page_line_starts.get(2, 0))
+    if cover_end == 0:
+        # No page markers → take first 5K chars
+        cover_text = md_text[:5000]
+    else:
+        cover_text = "\n".join(lines[:cover_end])
+
+    # BDL section
+    if bdl_start is not None:
+        if bdl_end is None:
+            # BDL found but no Chương III → take up to 10K chars from BDL start
+            bdl_text = "\n".join(lines[bdl_start:])[:10000]
+        else:
+            bdl_text = "\n".join(lines[bdl_start:bdl_end])
+
+        combined = cover_text + "\n\n--- CHƯƠNG II: BẢNG DỮ LIỆU ĐẤU THẦU ---\n\n" + bdl_text
+        # Cap total
+        if len(combined) > max_chars:
+            combined = combined[:max_chars] + "\n... (cắt bớt)"
+        method = f"cover+BDL (BDL từ dòng {bdl_start})"
+        return combined, method
+
+    # No BDL found → fallback: cover + tiếp tục đọc
+    fallback = md_text[:max_chars]
+    method = "cover+fallback (không tìm thấy BDL)"
+    return fallback, method
+
 
 def _extract_tender_info(pdf_path: str, work_dir: str) -> dict:
-    """Extract general tender info from standalone TBMT PDF."""
+    """Extract general tender info from standalone TBMT PDF.
+
+    TBMT thường ngắn (1-5 trang), không có cấu trúc chương → gửi toàn bộ.
+    """
     from app.agents.shared.pdf_pipeline import process_pdf
     from app.agents.shared.llm_client import call_llm_json
 
     try:
         extraction = process_pdf(pdf_path, output_dir=work_dir)
-        md_text = Path(extraction.markdown_path).read_text()[:20000]
+        md_text = Path(extraction.markdown_path).read_text()
+
+        # TBMT thường ngắn — gửi hết hoặc cap 20K
+        prompt_text = md_text[:20000]
+        logger.info(f"[extract_tender_info] TBMT: {len(prompt_text):,} chars → AI")
+
         result = call_llm_json(
             step="extract_toc",
-            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG:\n{md_text}',
+            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG (Thông báo mời thầu):\n{prompt_text}',
             max_tokens=1000,
         )
         logger.info(f"[extract_tender_info] Extracted from TBMT: {list(result.keys())}")
@@ -234,16 +468,25 @@ def _extract_tender_info(pdf_path: str, work_dir: str) -> dict:
 
 
 def _extract_tender_info_from_markdown(markdown_path: str) -> dict:
-    """Extract general tender info from first 15-20 pages of HSMT markdown."""
+    """Extract general tender info from HSMT markdown.
+
+    Theo cấu trúc HSMT chuẩn (TT01/2024):
+      1. Lấy cover (trang 1-2): tên gói, mã TBMT
+      2. Tìm Chương II (BDL): chứa toàn bộ giá trị cụ thể
+      3. Gộp cover + BDL → gửi AI extract
+      4. Fallback: nếu không tìm được BDL → gửi 18K chars đầu
+    """
     from app.agents.shared.llm_client import call_llm_json
 
     try:
         md_text = Path(markdown_path).read_text()
-        # Take first ~50K chars (roughly 15-20 pages) — thông tin chung có thể nằm ở BDL trang 20+
-        md_first = md_text[:50000]
+
+        extracted, method = _extract_cover_and_bdl(md_text)
+        logger.info(f"[extract_tender_info] HSMT {method}: {len(extracted):,} chars → AI")
+
         result = call_llm_json(
             step="extract_toc",
-            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG (15-20 trang đầu HSMT):\n{md_first}',
+            prompt=TENDER_INFO_PROMPT + f'NỘI DUNG ({method}):\n{extracted}',
             max_tokens=1000,
         )
         logger.info(f"[extract_tender_info] Extracted from HSMT: {list(result.keys())}")
@@ -259,7 +502,6 @@ def _update_tender_fields(tender_id: str, info: dict):
     from sqlalchemy.orm import Session
     from app.config import settings
 
-    updates = {}
     field_map = {
         "ten_goi_thau": "title",
         "chu_dau_tu": "procuring_entity",
@@ -584,8 +826,22 @@ def _load_capabilities(session, company_id: str) -> dict:
             if hasattr(v, 'isoformat'): company[k] = v.isoformat()
             elif hasattr(v, 'hex'): company[k] = str(v)
 
+    # Approved supplementary suggestions (guarantee/legal/declaration)
+    sugg_rows = session.execute(text(
+        "SELECT id, capability_type, summary, evidence_text, suggested_data "
+        "FROM capability_suggestions WHERE company_id = :cid AND status = 'approved'"
+    ), {"cid": company_id}).fetchall()
+    approved_suggestions = []
+    for row in sugg_rows:
+        d = dict(row._mapping)
+        for k, v in d.items():
+            if hasattr(v, 'isoformat'): d[k] = v.isoformat()
+            elif hasattr(v, 'hex'): d[k] = str(v)
+        approved_suggestions.append(d)
+
     return {
         "company": company, "contracts": q("contracts"), "personnel": q("personnel"),
         "financials": q("financials"), "certifications": q("certifications"),
         "partners": q("partners"), "equipment": q("equipment"),
+        "approved_suggestions": approved_suggestions,
     }

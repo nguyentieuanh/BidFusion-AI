@@ -21,6 +21,7 @@ interface StepConfig {
   supports: string[];
   model_alias: string;
   model_name: string;
+  max_tokens: number;
 }
 
 interface GeminiModelsInfo {
@@ -179,7 +180,7 @@ export default function AITasksPage() {
   });
 
   // Local draft state for pending changes
-  const [draft, setDraft] = useState<Record<string, { provider?: string; model_alias?: string }>>({});
+  const [draft, setDraft] = useState<Record<string, { provider?: string; model_alias?: string; max_tokens?: number }>>({});
   const [draftDefault, setDraftDefault] = useState<string | null>(null);
   const hasDraftChanges = Object.keys(draft).length > 0 || draftDefault !== null;
 
@@ -194,8 +195,12 @@ export default function AITasksPage() {
         if (changes.provider) {
           await apiClient.post("/monitoring/llm-provider", { step, provider: changes.provider });
         }
-        if (changes.model_alias) {
-          await apiClient.post("/monitoring/llm-provider/model", { step, model_alias: changes.model_alias });
+        if (changes.model_alias || changes.max_tokens) {
+          await apiClient.post("/monitoring/llm-provider/model", {
+            step,
+            model_alias: changes.model_alias || undefined,
+            max_tokens: changes.max_tokens || undefined,
+          });
         }
       }
     },
@@ -218,6 +223,9 @@ export default function AITasksPage() {
   function getDefaultProvider() {
     return draftDefault || prov?.default_provider || "gemini";
   }
+  function getStepMaxTokens(stepKey: string) {
+    return draft[stepKey]?.max_tokens || prov?.steps[stepKey]?.max_tokens || 4000;
+  }
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -229,13 +237,7 @@ export default function AITasksPage() {
             Chọn nhà cung cấp LLM và cấu hình prompt cho từng bước phân tích.
           </p>
         </div>
-        <button
-          onClick={() => setEditing("new")}
-          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-[18px] rounded-full font-bold text-[13.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all cursor-pointer"
-        >
-          <Plus className="size-[16px]" />
-          Thêm nhiệm vụ
-        </button>
+        {/* Thêm nhiệm vụ removed — cấu hình qua pipeline steps */}
       </div>
 
       {/* LLM Provider Card */}
@@ -305,10 +307,19 @@ export default function AITasksPage() {
                           <option value="V Pro">V Pro</option>
                         </select>
                       )}
-                      <span className="text-[10px] text-[var(--bf-ink3)] font-mono">{stepInfo.model_name}</span>
-                      {stepInfo.supports.length === 1 && (
-                        <span className="text-[11px] text-[var(--bf-amt)] font-semibold">only</span>
+                      {effProvider === "gemini" && (
+                        <>
+                          <span className="text-[10px] text-[var(--bf-ink3)] font-mono">{stepInfo.model_name}</span>
+                          <input
+                            type="number"
+                            value={getStepMaxTokens(stepKey)}
+                            onChange={(e) => setDraft((d) => ({ ...d, [stepKey]: { ...d[stepKey], max_tokens: parseInt(e.target.value) || 4000 } }))}
+                            className="w-[80px] rounded-[8px] bg-[var(--bf-card)] border border-[var(--bf-line)] px-2 py-1 text-[11px] font-mono text-center"
+                            title="Max output tokens"
+                          />
+                        </>
                       )}
+                      <span className="text-[10px] text-[var(--bf-ink3)]">tokens</span>
                     </div>
                   );
                 })}
@@ -338,70 +349,11 @@ export default function AITasksPage() {
         ) : null}
       </div>
 
-      {/* Gemini Model Config */}
-      <GeminiModelConfig />
-
-      {/* AI Tasks header */}
-      <div className="flex items-center gap-2 mt-2">
-        <Sparkles className="size-4 text-[var(--bf-vit)]" />
-        <h2 className="text-[15px] font-bold tracking-[-0.01em]">Nhiệm vụ AI</h2>
-      </div>
-
-      <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="size-6 animate-spin text-[var(--bf-ink3)]" />
-          </div>
-        ) : !tasks || tasks.length === 0 ? (
-          <div className="text-center py-[44px]">
-            <div className="bf-orb mx-auto mb-4" />
-            <h2 className="text-[17px] font-bold mb-[6px]">Chưa có nhiệm vụ AI</h2>
-            <p className="text-[var(--bf-ink2)]">Thêm nhiệm vụ để cấu hình AI pipeline.</p>
-          </div>
-        ) : (
-          <div className="space-y-[8px]">
-            {tasks.map((task) => (
-              <div key={task.id} className="flex items-start gap-3 p-[14px] rounded-[16px] bg-[var(--bf-soft)] hover:bg-[var(--bf-n1)] transition-colors group cursor-pointer" onClick={() => setEditing(task)}>
-                <div className="w-[38px] h-[38px] rounded-full bg-[var(--bf-g2)] grid place-items-center shrink-0 mt-0.5">
-                  <Sparkles className="size-[16px] text-[var(--bf-g)]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="font-bold text-[14px]">{task.name}</span>
-                    <span className="text-[11.5px] font-bold rounded-full px-[9px] py-[2px] bg-[var(--bf-vibg)] text-[var(--bf-vit)]">{task.model_name}</span>
-                    <span className="text-[11.5px] font-bold rounded-full px-[9px] py-[2px] bg-[var(--bf-n1)] text-[var(--bf-n1t)]">{task.reasoning_mode}</span>
-                    {task.is_active ? (
-                      <span className="text-[11.5px] font-bold rounded-full px-[9px] py-[2px] bg-[var(--bf-g2)] text-[var(--bf-gd)]">Bật</span>
-                    ) : (
-                      <span className="text-[11.5px] font-bold rounded-full px-[9px] py-[2px] bg-[var(--bf-redbg)] text-[var(--bf-redt)]">Tắt</span>
-                    )}
-                    {task.requires_approval && (
-                      <span className="text-[11.5px] font-bold rounded-full px-[9px] py-[2px] bg-[var(--bf-ambg)] text-[var(--bf-amt)]">Cần duyệt</span>
-                    )}
-                  </div>
-                  <p className="text-[12px] text-[var(--bf-ink3)] font-medium leading-relaxed whitespace-pre-line" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                    {task.instructions}
-                  </p>
-                </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); if (confirm("Xóa nhiệm vụ này?")) deleteMutation.mutate(task.id); }}
-                  className="w-[30px] h-[30px] rounded-full grid place-items-center opacity-0 group-hover:opacity-100 hover:bg-[var(--bf-red)] hover:text-white transition-all text-[var(--bf-ink3)]"
-                >
-                  <Trash2 className="size-[13px]" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {editing !== null && (
-        <EditModal
-          task={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => queryClient.invalidateQueries({ queryKey: ["ai-tasks"] })}
-        />
+      {/* Gemini Model Config — only show if any step uses Gemini */}
+      {prov && Object.values(prov.steps || {}).some((s: any) => s.provider === "gemini") && (
+        <GeminiModelConfig />
       )}
+
     </div>
   );
 }

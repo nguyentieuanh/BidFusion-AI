@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-from app.core.exceptions import NotFoundException
+from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.normalize import conclusion_is_pass
 from app.dal.activity_dal import ActivityDAL
 from app.dal.capability_event_dal import CapabilityEventDAL
@@ -156,7 +156,7 @@ async def update_activity(
     dal = ActivityDAL(session)
     updates = data.model_dump(exclude_none=True)
 
-    # Normalize status to uppercase for consistency
+    # Normalize status to uppercase (matches SQLAlchemy Enum member names)
     if "status" in updates:
         updates["status"] = updates["status"].upper()
 
@@ -268,7 +268,7 @@ def _infer_activity_type(gap_text: str) -> str:
 def _generate_title(mr: dict, activity_type: str) -> str:
     group = mr.get("category", "")
     req_id = mr.get("requirement_id", "")
-    raw = (mr.get("raw_text") or "")[:60]
+    raw = mr.get("raw_text") or ""
 
     type_labels = {
         "upload_document": "Bổ sung tài liệu",
@@ -279,7 +279,7 @@ def _generate_title(mr: dict, activity_type: str) -> str:
         "obtain_cert": "Bổ sung chứng chỉ",
     }
     label = type_labels.get(activity_type, "Xử lý")
-    return f"{label}: {raw}..." if raw else f"{label} — {group} ({req_id})"
+    return f"{label}: {raw}" if raw else f"{label} — {group} ({req_id})"
 
 
 def _infer_evidence(mr: dict) -> str:
@@ -308,6 +308,7 @@ def _infer_evidence(mr: dict) -> str:
 class CompleteRequest(BaseModel):
     completion_type: str  # "file_upload" | "note_only" | "simple_check"
     completion_note: str | None = None
+    skip_embedding: bool = False  # True when user overrides AI mismatch warning
 
 
 class SuggestResponse(BaseModel):
@@ -341,6 +342,12 @@ async def upload_activity_file(
     # Read file
     if file is None:
         raise NotFoundException("Chưa chọn file")
+
+    # Only accept PDF
+    from pathlib import Path as _Path
+    ext = _Path(file.filename or "").suffix.lower()
+    if ext != ".pdf":
+        raise BadRequestException(f"Chỉ hỗ trợ định dạng PDF. File \"{file.filename}\" không được hỗ trợ.")
 
     file_data = await file.read()
     if not file_data:
@@ -416,7 +423,9 @@ async def complete_activity(
     evidence_text = data.completion_note or activity.ai_suggested_description or activity.title
 
     # Embed evidence description → update Qdrant
-    if evidence_text and activity.company_id:
+    # Skip if user overrode AI mismatch warning (file not relevant)
+    should_embed = not data.skip_embedding
+    if should_embed and evidence_text and activity.company_id:
         try:
             _embed_evidence(str(activity.company_id), evidence_text, activity)
         except Exception as e:
@@ -446,20 +455,25 @@ async def complete_activity(
 
     await session.commit()
 
-    # Trigger re-evaluation in background:
-    # 1. Re-evaluate the specific requirement in THIS tender
-    # 2. Cascade to other ANALYZED tenders
-    if activity.company_id:
+    # Background: AI extract structured capability from evidence → create suggestion for admin
+    # Re-evaluation is now MANUAL — user triggers it via /reevaluate endpoint
+    if activity.company_id and should_embed:
         company_id_str = str(activity.company_id)
         tender_id_str = str(tender_id)
-        requirement_id = activity.requirement_id  # e.g. "TC-003"
         thread = threading.Thread(
-            target=_run_reevaluation,
-            args=(company_id_str, tender_id_str, requirement_id, event_id),
+            target=_extract_capability_suggestion,
+            args=(
+                company_id_str, tender_id_str, str(activity_id),
+                event_id, evidence_text,
+                activity.ai_suggested_description or "",
+                activity.requirement_text or activity.title,
+            ),
             daemon=True,
         )
         thread.start()
-        logger.info(f"[complete] Re-evaluation triggered: tender={tender_id_str[:8]} req={requirement_id}")
+        logger.info(f"[complete] Evidence embedded + capability extraction triggered: tender={tender_id_str[:8]} req={activity.requirement_id}")
+    elif data.skip_embedding:
+        logger.info(f"[complete] Skipped embedding (user override, file not relevant)")
 
     return ActivityResponse.model_validate(updated)
 
@@ -486,7 +500,8 @@ def _embed_evidence(company_id: str, evidence_text: str, activity):
     if not vectors:
         return
 
-    point_id = abs(hash(str(activity.id))) % (2**63)
+    # Use IDs >= 100_000 to avoid collision with capability_indexer points (0..99999)
+    point_id = 100_000 + abs(hash(str(activity.id))) % (2**62)
     client.upsert(
         collection_name=collection_name,
         points=[PointStruct(
@@ -499,22 +514,69 @@ def _embed_evidence(company_id: str, evidence_text: str, activity):
                 "source_id": str(activity.id),
                 "source_activity": activity.requirement_id,
                 "uploaded_at": str(activity.completed_at or ""),
+                "point_source": "activity_evidence",
             },
         )],
     )
     logger.info(f"[embed_evidence] Embedded activity evidence → {collection_name}")
 
 
-def _run_reevaluation(company_id: str, tender_id: str, requirement_id: str | None, event_id: str | None):
-    """Background thread: re-evaluate current tender + cascade to others."""
+def _extract_capability_suggestion(
+    company_id: str, tender_id: str, activity_id: str,
+    event_id: str | None, evidence_text: str,
+    ai_description: str, requirement_text: str,
+):
+    """Background thread: AI extracts structured capability from evidence → creates suggestion."""
     try:
-        from app.agents.shared.reevaluate import reevaluate_current_tender, run_cascade_reevaluation
+        from app.agents.shared.capability_extractor import extract_capability_from_evidence
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import Session
+        from app.config import settings
+        from app.models.capability_suggestion import CapabilitySuggestion
 
-        # Step 1: Re-evaluate the specific requirement in the current tender
-        reevaluate_current_tender(tender_id, company_id, requirement_id)
+        # Use AI description as primary evidence (richer than raw note)
+        text = ai_description or evidence_text
+        if not text or len(text.strip()) < 20:
+            logger.info("[cap_suggest] Evidence text too short, skipping extraction")
+            return
 
-        # Step 2: Cascade to other ANALYZED tenders (excludes current)
-        if event_id:
-            run_cascade_reevaluation(company_id, event_id, source_tender_id=tender_id)
+        result = extract_capability_from_evidence(
+            evidence_text=text,
+            requirement_text=requirement_text,
+        )
+
+        if not result:
+            logger.info("[cap_suggest] No capability extracted from evidence")
+            return
+
+        # Save suggestion to DB (sync — we're in a background thread)
+        url = settings.DATABASE_URL_SYNC
+        if "psycopg2" not in url and "+asyncpg" not in url:
+            url = url.replace("postgresql://", "postgresql+psycopg2://")
+        engine = create_engine(url, echo=False)
+
+        try:
+            with Session(engine) as session:
+                suggestion = CapabilitySuggestion(
+                    company_id=company_id,
+                    capability_type=result["capability_type"],
+                    status="pending",
+                    suggested_data=result["suggested_data"],
+                    summary=result["summary"],
+                    confidence=result["confidence"],
+                    source_activity_id=activity_id,
+                    source_tender_id=tender_id,
+                    source_event_id=event_id,
+                    evidence_text=text[:2000],
+                )
+                session.add(suggestion)
+                session.commit()
+                logger.info(
+                    f"[cap_suggest] Created suggestion: type={result['capability_type']} "
+                    f"confidence={result['confidence']:.2f} summary={result['summary'][:60]}"
+                )
+        finally:
+            engine.dispose()
+
     except Exception as e:
-        logger.error(f"[reevaluation] Failed: {e}", exc_info=True)
+        logger.error(f"[cap_suggest] Failed: {e}", exc_info=True)
