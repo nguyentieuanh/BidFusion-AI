@@ -21,9 +21,7 @@ from pathlib import Path
 from langgraph.graph import StateGraph, END
 
 from app.agents.pipeline.state import PipelineState
-from app.agents.shared.tender_checks import (
-    MISSING_CRITERIA_REASON, has_evaluation_criteria, parse_closing_time,
-)
+from app.agents.shared.tender_checks import parse_closing_time
 
 logger = logging.getLogger(__name__)
 
@@ -623,16 +621,6 @@ def node_run_verify(state: PipelineState) -> dict:
 # Node: save_results — persist to DB
 # ============================================================
 
-def _read_pdf_texts(pdf_files: list[dict]) -> list[str]:
-    import pymupdf
-
-    texts: list[str] = []
-    for pdf in pdf_files:
-        with pymupdf.open(pdf["local_path"]) as document:
-            texts.extend(page.get_text() for page in document)
-    return texts
-
-
 def node_save_results(state: PipelineState) -> dict:
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import Session
@@ -658,15 +646,10 @@ def node_save_results(state: PipelineState) -> dict:
         from app.agents.shared.requirement_extractor import get_full_extraction
         extraction = get_full_extraction(md_path, work_dir)
 
-    # Thiếu HSMT (vd. chỉ có Thông báo mời thầu) thì không đưa ra xác suất
-    has_criteria = has_evaluation_criteria(_read_pdf_texts(state.get("pdf_files", [])))
-    if has_criteria is False:
-        win_prob = {"win_probability": None, "reasoning": MISSING_CRITERIA_REASON}
     closing_time = parse_closing_time(state.get("tender_info", {}).get("thoi_gian_nop"))
 
     analysis_result = {
         "status": "completed",
-        "document_check": {"has_evaluation_criteria": has_criteria},
         "pdf_routing": pdf_routing,
         "tender_info": state.get("tender_info", {}),
         "toc": state.get("toc", {}),

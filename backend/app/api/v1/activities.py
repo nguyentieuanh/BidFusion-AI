@@ -12,7 +12,6 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
-from app.agents.shared.tender_checks import COMMITMENT_CONCLUSION
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.normalize import conclusion_is_pass
 from app.dal.activity_dal import ActivityDAL
@@ -216,8 +215,6 @@ async def generate_activities(
         conclusion = mr.get("conclusion", "")
         if conclusion_is_pass(conclusion):
             continue  # Skip passed — no action needed
-        if conclusion == COMMITMENT_CONCLUSION:
-            continue  # Chỉ cần cam kết trong đơn dự thầu
 
         req_type = mr.get("type", "bắt buộc")
         is_mandatory = "bắt buộc" in str(req_type).lower()
