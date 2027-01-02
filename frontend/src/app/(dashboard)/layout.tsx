@@ -10,7 +10,7 @@ import apiClient from "@/lib/api-client";
 import {
   LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen,
   Building2, GitBranch, Users, Settings, LogOut, Menu, Loader2, X,
-  ChevronRight, PanelLeftClose, PanelLeftOpen, List, Filter, Link2, Clock, Stamp, FileCheck, Bell,
+  ChevronLeft, ChevronRight, List, Filter, Link2, Clock, Stamp, FileCheck, Bell,
   User, DollarSign, Sparkles, Shield, FileText,
 } from "lucide-react";
 import { cn } from "cn";
@@ -336,8 +336,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     window.localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
   }
 
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
-
   return (
     <div className="min-h-screen bg-[var(--bf-bg)]">
       {/* Desktop sidebar */}
@@ -347,22 +345,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           collapsed ? "w-[68px] px-2" : "w-[252px] px-3",
         )}
       >
-        <div className={cn("flex items-center gap-[10px] pt-[2px] pb-4", collapsed ? "flex-col" : "px-2")}>
+        <div className={cn("flex items-center gap-[10px] pt-[2px] pb-4", collapsed ? "justify-center" : "px-2")}>
           <BidFusionIcon />
-          {!collapsed && <span className="font-bold text-[17px] tracking-[-0.02em]">BidFusion</span>}
-          <button
-            type="button"
-            onClick={() => toggleSidebar(!collapsed)}
-            title={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
-            aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
-            className={cn(
-              "size-[34px] rounded-full grid place-items-center text-[var(--bf-ink3)] hover:bg-[var(--bf-soft)] hover:text-[var(--bf-ink)] transition-colors cursor-pointer",
-              !collapsed && "ml-auto",
-            )}
-          >
-            <ToggleIcon className="size-[18px]" />
-          </button>
+          {!collapsed && <span className="font-bold text-[17px] tracking-[-0.02em] whitespace-nowrap">BidFusion</span>}
         </div>
+        {/* Nút tròn nằm trên mép sidebar, mũi tên quay theo trạng thái */}
+        <button
+          type="button"
+          onClick={() => toggleSidebar(!collapsed)}
+          title={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+          aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+          aria-expanded={!collapsed}
+          className="absolute -right-[13px] top-[20px] size-[26px] rounded-full grid place-items-center bg-[var(--bf-card)] text-[var(--bf-ink2)] border border-[var(--bf-line)] shadow-[0_2px_8px_rgba(0,0,0,.10)] hover:bg-[var(--bf-g)] hover:border-[var(--bf-g)] hover:text-white transition-colors cursor-pointer"
+        >
+          <ChevronLeft className={cn("size-[15px] transition-transform duration-200", collapsed && "rotate-180")} strokeWidth={2.5} />
+        </button>
         <div className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
           <SidebarNav collapsed={collapsed} onExpand={() => toggleSidebar(false)} />
         </div>
@@ -390,7 +387,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
       {/* Main content */}
-      <div className={cn("max-w-[1500px] px-[22px] lg:px-[14px] pb-[60px] transition-[margin] duration-200", collapsed ? "lg:ml-[96px]" : "lg:ml-[280px]")}>
+      <div className={cn("px-[22px] lg:px-[14px] pb-[60px] transition-[margin] duration-200", collapsed ? "lg:ml-[96px]" : "lg:ml-[280px]")}>
         {/* Top bar (chỉ màn hình nhỏ) */}
         <header className="lg:hidden flex items-center sticky top-0 pt-[14px] pb-2 z-20" style={{ background: "linear-gradient(var(--bf-bg) 82%, transparent)" }}>
           <button aria-label="Mở menu" className="flex items-center justify-center bg-[var(--bf-card)] rounded-full h-[44px] px-4" onClick={() => setMobileOpen(true)}>
