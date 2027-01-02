@@ -387,9 +387,6 @@ export default function TendersPage() {
             Quản lý và theo dõi các gói thầu đang mở.
           </p>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <UploadTenderDialog />
-        </div>
       </div>
 
       {/* Stats */}
@@ -437,6 +434,7 @@ export default function TendersPage() {
               onChange={(e) => setSearchText(e.target.value)}
             />
           </div>
+          <UploadTenderDialog />
         </header>
 
         {isLoading && (
