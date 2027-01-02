@@ -23,7 +23,9 @@ from app.agents.shared.deterministic_checks import (
     evaluate_financial_requirement, detect_external_attachment,
 )
 from app.agents.shared.llm_client import call_llm_json
-from app.core.normalize import conclusion_is_pass, conclusion_is_fail
+from app.agents.shared.tender_checks import (
+    COMMITMENT_CONCLUSION, is_commitment_only, summarize_matching,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +78,18 @@ def node_match_evidence(state: VerifyState) -> dict:
     for req in requirements:
         req_text = req.get("raw_text", "")
         if not req_text:
+            continue
+
+        if is_commitment_only(req_text):
+            matching_results.append({
+                "requirement_id": req["id"], "conclusion": COMMITMENT_CONCLUSION,
+                "reasoning": "Nhà thầu chỉ cần cam kết trong đơn dự thầu, không cần bằng chứng năng lực.",
+                "evidence_used": [], "gap": None,
+                "concluded_by": "rule", "ai_conclusion": None,
+                "source_page": req.get("source_page"), "source_bbox": req.get("source_bbox"),
+                "category": req.get("group"), "type": req.get("type"), "raw_text": req_text,
+                "canonical_key": req.get("canonical_key"),
+            })
             continue
 
         # Classify → dùng để filter Qdrant + context
@@ -140,13 +154,8 @@ def node_match_evidence(state: VerifyState) -> dict:
                 **base_fields,
             })
 
-    passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
-    failed = sum(1 for m in matching_results if conclusion_is_fail(m.get("conclusion")))
-    insufficient = len(matching_results) - passed - failed
-    gaps = sum(1 for m in matching_results if m.get("gap"))
-
-    summary = {"total": len(matching_results), "passed": passed, "failed": failed, "insufficient": insufficient, "gaps": gaps}
-    logger.info(f"[verify/match_evidence] {passed} passed, {failed} failed, {gaps} gaps")
+    summary = summarize_matching(matching_results)
+    logger.info(f"[verify/match_evidence] {summary['passed']} passed, {summary['failed']} failed, {summary['gaps']} gaps")
 
     return {
         "matching_results": matching_results,

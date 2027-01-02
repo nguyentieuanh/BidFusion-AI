@@ -470,17 +470,9 @@ async def override_requirement_conclusion(
         raise NotFoundException(f"Tiêu chí {requirement_id} không tồn tại")
 
     # Recalc summary
-    from app.core.normalize import conclusion_is_pass, conclusion_is_fail
-    passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
-    failed = sum(1 for m in matching_results if conclusion_is_fail(m.get("conclusion")))
-    total = len(matching_results)
-    gaps = sum(1 for m in matching_results if m.get("gap"))
-
+    from app.agents.shared.tender_checks import summarize_matching
     analysis["matching"]["matching_results"] = matching_results
-    analysis["matching"]["summary"] = {
-        "total": total, "passed": passed, "failed": failed,
-        "insufficient": total - passed - failed, "gaps": gaps,
-    }
+    analysis["matching"]["summary"] = summarize_matching(matching_results)
 
     # Save
     import json

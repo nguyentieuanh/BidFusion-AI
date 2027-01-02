@@ -20,6 +20,9 @@ from app.agents.shared.capability_indexer import index_capabilities, retrieve_ev
 from app.agents.shared.canonical_taxonomy import classify_requirement, get_allowed_types
 from app.agents.shared.deterministic_checks import evaluate_financial_requirement, compute_win_probability
 from app.agents.shared.llm_client import call_llm_json
+from app.agents.shared.tender_checks import (
+    COMMITMENT_CONCLUSION, MISSING_CRITERIA_REASON, summarize_matching,
+)
 from app.core.normalize import conclusion_is_pass, conclusion_is_fail
 
 logger = logging.getLogger(__name__)
@@ -241,6 +244,9 @@ def _reevaluate_tender(
             if not conclusion_is_pass(conclusion):
                 to_reevaluate.append((i, m))
 
+    # Tiêu chí chỉ cần cam kết không có bằng chứng để đối chiếu lại
+    to_reevaluate = [(i, m) for i, m in to_reevaluate if m.get("conclusion") != COMMITMENT_CONCLUSION]
+
     if not to_reevaluate:
         return detail
 
@@ -315,16 +321,12 @@ def _reevaluate_tender(
 
     if changed:
         # Recount
-        passed = sum(1 for m in matching_results if conclusion_is_pass(m.get("conclusion")))
-        failed = sum(1 for m in matching_results if conclusion_is_fail(m.get("conclusion")))
-        total = len(matching_results)
-        gaps = sum(1 for m in matching_results if m.get("gap"))
+        summary = summarize_matching(matching_results)
+        passed, failed = summary["passed"], summary["failed"]
+        total, gaps = summary["total"], summary["gaps"]
 
         analysis["matching"]["matching_results"] = matching_results
-        analysis["matching"]["summary"] = {
-            "total": total, "passed": passed, "failed": failed,
-            "insufficient": total - passed - failed, "gaps": gaps,
-        }
+        analysis["matching"]["summary"] = summary
         analysis["matching"]["last_reevaluated_at"] = datetime.now(timezone.utc).isoformat()
 
         # LLM win probability (SmartBot via step config)
@@ -361,6 +363,8 @@ def _reevaluate_tender(
             logger.warning(f"[reevaluate] Win probability LLM failed, using deterministic: {e}")
             win_result = compute_win_probability(matching_results, requirements)
 
+        if analysis.get("document_check", {}).get("has_evaluation_criteria") is False:
+            win_result = {"win_probability": None, "reasoning": MISSING_CRITERIA_REASON}
         analysis["win_probability"] = win_result
 
         # Accumulate cost from this reevaluation

@@ -120,7 +120,7 @@ interface MatchingSummary {
 }
 
 interface WinProbability {
-  win_probability: number;
+  win_probability: number | null;
   confidence_level: string;
   strengths: string[];
   weaknesses: string[];
@@ -143,6 +143,7 @@ interface CostInfo {
 
 interface AIAnalysis {
   status?: string;
+  document_check?: { has_evaluation_criteria: boolean | null };
   errors?: string[];
   requirements?: AIRequirement[];
   node_timings?: Record<string, number>;
@@ -255,6 +256,15 @@ function statusTag(status: string) {
 /* ------------------------------------------------------------------ */
 /*  Conclusion tag                                                     */
 /* ------------------------------------------------------------------ */
+
+function WarningBanner({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="alert" className="flex items-start gap-2 shrink-0 rounded-[14px] px-4 py-2.5 text-[13px] font-semibold bg-[var(--bf-ambg)] text-[var(--bf-amt)]">
+      <AlertTriangle className="size-4 mt-0.5 shrink-0" />
+      <p>{children}</p>
+    </div>
+  );
+}
 
 function conclusionTag(conclusion: string) {
   if (isPass(conclusion)) {
@@ -604,7 +614,7 @@ function MatchingTab({
     ? matchingResults.filter((m: MatchingResult) => {
         if (conclusionFilter === "Đạt") return isPass(m.conclusion);
         if (conclusionFilter === "Không đạt") return m.conclusion === "Không đạt";
-        if (conclusionFilter === "Chưa đủ căn cứ") return !isPass(m.conclusion) && m.conclusion !== "Không đạt";
+        if (conclusionFilter === "Chưa đủ căn cứ") return !isPass(m.conclusion) && m.conclusion !== "Không đạt" && m.conclusion !== "Cần cam kết";
         if (conclusionFilter === "gap") return !!m.gap;
         return true;
       })
@@ -922,7 +932,7 @@ function MatchingTab({
       })()}
 
       {/* Win Probability */}
-      {winProb && (
+      {winProb && winProb.win_probability !== null && (
         <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
           <header className="flex items-center gap-2 mb-[14px]">
             <span className="text-[var(--bf-g)]"><Scale className="size-4" /></span>
@@ -2102,6 +2112,18 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
           </button>
         </div>
       </div>
+
+      {analysis?.document_check?.has_evaluation_criteria === false && (
+        <WarningBanner>
+          Chưa có hồ sơ mời thầu: tài liệu đã tải lên không có phần tiêu chuẩn đánh giá, nên kết quả bóc tách
+          chưa đầy đủ và không có xác suất trúng thầu. Hãy tải hồ sơ mời thầu lên rồi phân tích lại.
+        </WarningBanner>
+      )}
+      {tender.submission_deadline && new Date(tender.submission_deadline) < new Date() && (
+        <WarningBanner>
+          Gói thầu đã đóng thầu lúc {new Date(tender.submission_deadline).toLocaleString("vi-VN")}.
+        </WarningBanner>
+      )}
 
       {/* Edit tender info modal */}
       {editOpen && (
