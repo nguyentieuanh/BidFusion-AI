@@ -110,10 +110,12 @@ def _load_capabilities(engine, company_id: str) -> dict:
                     elif hasattr(v, 'hex'): company[k] = str(v)
 
             # Approved supplementary suggestions
+            # Bỏ qua khi chưa có migration tạo bảng capability_suggestions
+            has_suggestions = session.execute(text("SELECT to_regclass('capability_suggestions')")).scalar() is not None
             sugg_rows = session.execute(text(
-                "SELECT id, capability_type, summary, evidence_text, suggested_data "
-                "FROM capability_suggestions WHERE company_id = :cid AND status = 'approved'"
-            ), {"cid": company_id}).fetchall()
+                    "SELECT id, capability_type, summary, evidence_text, suggested_data "
+                    "FROM capability_suggestions WHERE company_id = :cid AND status = 'approved'"
+            ), {"cid": company_id}).fetchall() if has_suggestions else []
             approved_suggestions = []
             for row in sugg_rows:
                 d = dict(row._mapping)
