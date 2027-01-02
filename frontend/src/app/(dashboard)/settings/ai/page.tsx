@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectMenu } from "@/components/select-menu";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
@@ -106,17 +107,25 @@ function EditModal({ task, onClose, onSaved }: { task: AITask | null; onClose: (
 
           <div>
             <label className="font-semibold text-[13px] mb-[7px] block">Mô hình</label>
-            <select className={inputCls} value={form.model_name} onChange={(e) => setForm({ ...form, model_name: e.target.value })}>
-              {MODEL_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <SelectMenu
+              ariaLabel="Mô hình"
+              value={form.model_name}
+              options={MODEL_OPTIONS.map((m) => ({ value: m, label: m }))}
+              onChange={(model_name) => setForm({ ...form, model_name })}
+              className="w-full h-[44px] rounded-[var(--bf-r2)] font-medium"
+            />
             <p className="text-[11px] text-[var(--bf-ink3)] mt-1">Flash: nhanh, rẻ. Swift: cân bằng. Pro: cao nhất.</p>
           </div>
 
           <div>
             <label className="font-semibold text-[13px] mb-[7px] block">Cách suy luận</label>
-            <select className={inputCls} value={form.reasoning_mode} onChange={(e) => setForm({ ...form, reasoning_mode: e.target.value })}>
-              {REASONING_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            <SelectMenu
+              ariaLabel="Cách suy luận"
+              value={form.reasoning_mode}
+              options={REASONING_OPTIONS.map((r) => ({ value: r, label: r }))}
+              onChange={(reasoning_mode) => setForm({ ...form, reasoning_mode })}
+              className="w-full h-[44px] rounded-[var(--bf-r2)] font-medium"
+            />
           </div>
 
           <div className="sm:col-span-2">
@@ -297,15 +306,13 @@ export default function AITasksPage() {
                         ))}
                       </div>
                       {effProvider === "gemini" && (
-                        <select
+                        <SelectMenu
+                          ariaLabel="Model"
                           value={effModel}
-                          onChange={(e) => setDraft((d) => ({ ...d, [stepKey]: { ...d[stepKey], model_alias: e.target.value } }))}
-                          className="rounded-[8px] bg-[var(--bf-card)] border border-[var(--bf-line)] px-2 py-1 text-[11px] font-bold text-[var(--bf-vit)] cursor-pointer"
-                        >
-                          <option value="V Flash">V Flash</option>
-                          <option value="V Swift">V Swift</option>
-                          <option value="V Pro">V Pro</option>
-                        </select>
+                          options={["V Flash", "V Swift", "V Pro"].map((m) => ({ value: m, label: m }))}
+                          onChange={(model_alias) => setDraft((d) => ({ ...d, [stepKey]: { ...d[stepKey], model_alias } }))}
+                          className="h-[28px] rounded-[8px] pl-2 pr-1.5 bg-[var(--bf-card)] text-[11px] font-bold text-[var(--bf-vit)]"
+                        />
                       )}
                       {effProvider === "gemini" && (
                         <>
@@ -402,17 +409,16 @@ function GeminiModelConfig() {
           return (
             <div key={alias} className="flex items-center gap-3">
               <span className="text-[13px] font-bold w-[80px] shrink-0">{alias}</span>
-              <select
+              <SelectMenu
+                ariaLabel={alias}
                 value={current}
-                onChange={(e) => setModelMutation.mutate({ alias, model_name: e.target.value })}
-                className="flex-1 rounded-[10px] bg-[var(--bf-soft)] border-[1.5px] border-transparent px-3 py-2 text-[12.5px] font-medium focus:border-[var(--bf-g)] outline-none cursor-pointer"
-              >
-                {info.available_models.map((m) => (
-                  <option key={m.name} value={m.name}>
-                    {m.name} {m.input_tokens ? `(${Math.round(m.input_tokens / 1000)}K in)` : ""}
-                  </option>
-                ))}
-              </select>
+                options={info.available_models.map((m) => ({
+                  value: m.name,
+                  label: m.input_tokens ? `${m.name} (${Math.round(m.input_tokens / 1000)}K in)` : m.name,
+                }))}
+                onChange={(model_name) => setModelMutation.mutate({ alias, model_name })}
+                className="flex-1 h-[38px] rounded-[10px] text-[12.5px]"
+              />
             </div>
           );
         })}

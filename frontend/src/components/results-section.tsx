@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectMenu } from "@/components/select-menu";
 import { useState } from "react";
 import { Search, Trophy, TrendingDown, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { PriceGapCard, WinRateCard } from "@/components/charts";
@@ -64,13 +65,16 @@ function EditResultForm({ item, onSave, onCancel }: {
         onSave({ ...item, result, bidPrice: Number(bidPrice), winPrice: Number(winPrice), reason: reason.trim() });
       }}
     >
-      <label className="flex flex-col gap-1 font-semibold text-[13px]">
+      <div className="flex flex-col gap-1 font-semibold text-[13px]">
         Kết quả
-        <select className={INPUT_CLS} value={result} onChange={(e) => setResult(e.target.value as Result["result"])}>
-          <option value="won">Trúng thầu</option>
-          <option value="lost">Trượt thầu</option>
-        </select>
-      </label>
+        <SelectMenu<Result["result"]>
+          ariaLabel="Kết quả"
+          value={result}
+          options={[{ value: "won", label: "Trúng thầu" }, { value: "lost", label: "Trượt thầu" }]}
+          onChange={setResult}
+          className="w-full rounded-[12px]"
+        />
+      </div>
       {SHOW_BID_PLANNING && (
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 font-semibold text-[13px]">

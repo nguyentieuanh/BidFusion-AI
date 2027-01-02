@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import apiClient from "@/lib/api-client";
+import { SelectMenu } from "@/components/select-menu";
 import { IndustryPicker } from "@/components/industry-picker";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -172,17 +173,26 @@ function EntityForm({ fields, item, submit, refresh, onClose }: {
               </div>
             );
           }
+          if (f.type === "select" || f.type === "bool") {
+            const options: [string, string][] = f.type === "bool" ? [["false", "Không"], ["true", "Có"]] : f.options ?? [];
+            return (
+              <div key={f.key} className={`flex flex-col gap-1 font-semibold text-[13px] ${f.wide ? "sm:col-span-2" : ""}`}>
+                <span>{f.label} <span className="text-[var(--bf-red)]" aria-hidden>*</span></span>
+                <SelectMenu
+                  ariaLabel={f.label}
+                  value={values[f.key] as string}
+                  options={options.map(([value, label]) => ({ value, label }))}
+                  onChange={(next) => setValues((prev) => ({ ...prev, [f.key]: next }))}
+                  className="w-full h-[40px] rounded-[12px]"
+                />
+              </div>
+            );
+          }
           return (
             <label key={f.key} className={`flex flex-col gap-1 font-semibold text-[13px] ${f.wide ? "sm:col-span-2" : ""}`}>
               <span>{f.label} <span className="text-[var(--bf-red)]" aria-hidden>*</span></span>
               {f.type === "textarea" ? <textarea rows={3} {...common} />
-                : f.type === "select" || f.type === "bool" ? (
-                  <select {...common}>
-                    {f.type === "bool" && <option value="false">Không</option>}
-                    {f.type === "bool" && <option value="true">Có</option>}
-                    {f.options?.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                ) : (
+                : (
                   <input
                     type={f.type === "date" ? "date" : f.type === "number" || f.type === "money" ? "number" : "text"}
                     step={f.type === "money" ? "any" : undefined}

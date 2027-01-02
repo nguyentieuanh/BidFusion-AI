@@ -4,6 +4,7 @@ import { use, useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { SelectMenu } from "@/components/select-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   DeleteButton, DeleteDialog, DeletedSection, ReanalyzeDialog, useDeletions,
@@ -1527,27 +1528,25 @@ function ActivitiesTab({
             className="w-full rounded-[10px] bg-[var(--bf-soft)] px-3 py-2 text-[13px] font-medium outline-none focus:ring-2 focus:ring-[var(--bf-g)]"
           />
           <div className="flex items-center gap-2">
-            <select
+            <SelectMenu<ActivityPriority>
+              ariaLabel="Mức ưu tiên"
               value={newPriority}
-              onChange={(e) => setNewPriority(e.target.value as ActivityPriority)}
-              className="rounded-[10px] bg-[var(--bf-soft)] px-3 py-2 text-[12px] font-semibold outline-none"
-            >
-              <option value="critical">Critical</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
-            <select
+              options={[
+                { value: "critical", label: "Critical" },
+                { value: "high", label: "High" },
+                { value: "medium", label: "Medium" },
+                { value: "low", label: "Low" },
+              ]}
+              onChange={setNewPriority}
+              className="h-[36px] rounded-[10px] text-[12px] font-semibold"
+            />
+            <SelectMenu<RequirementGroup | "">
+              ariaLabel="Nhóm công việc"
               value={newGroup}
-              onChange={(e) => setNewGroup(e.target.value as RequirementGroup | "")}
-              aria-label="Nhóm công việc"
-              className="flex-1 rounded-[10px] bg-[var(--bf-soft)] px-3 py-2 text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[var(--bf-g)]"
-            >
-              <option value="">Khác</option>
-              {REQUIREMENT_GROUPS.map((group) => (
-                <option key={group} value={group}>{group}</option>
-              ))}
-            </select>
+              options={[{ value: "", label: "Khác" }, ...REQUIREMENT_GROUPS.map((group) => ({ value: group, label: group }))]}
+              onChange={setNewGroup}
+              className="flex-1 h-[36px] rounded-[10px] text-[12px] font-semibold"
+            />
             <button
               onClick={() => {
                 if (!newTitle.trim()) return;

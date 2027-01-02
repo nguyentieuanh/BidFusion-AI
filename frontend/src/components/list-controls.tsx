@@ -1,7 +1,9 @@
 "use client";
 
 /** Tìm kiếm và sắp xếp phía client cho danh sách. */
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
+
+import { SelectMenu } from "@/components/select-menu";
 
 export interface SortOption<T> {
   value: string;
@@ -77,27 +79,23 @@ export function applyFilters<T>(items: readonly T[], filters: readonly FilterDef
   return items.filter((item) => active.every((o) => o.match(item)));
 }
 
+const pill = (active: boolean): string => (active ? "border-[var(--bf-g)] bg-[var(--bf-card)]" : "");
+
 export function FilterSelect({ label, value, options, onChange }: {
   label: string;
   value: string;
   options: readonly { value: string; label: string }[];
   onChange: (value: string) => void;
 }) {
+  const current = options.find((o) => o.value === value);
   return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-[42px] max-w-[260px] appearance-none rounded-full pl-[16px] pr-[38px] font-medium text-[13px] outline-none cursor-pointer border-[1.5px] bg-[var(--bf-soft)] focus:border-[var(--bf-ink)] ${value ? "border-[var(--bf-ink)]" : "border-transparent"}`}
-      >
-        <option value="">{label}: Tất cả</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 size-[15px] text-[var(--bf-ink3)]" />
-    </div>
+    <SelectMenu
+      ariaLabel={label}
+      value={value}
+      options={[{ value: "", label: `${label}: Tất cả` }, ...options.map((o) => ({ value: o.value, label: o.label }))]}
+      onChange={onChange}
+      className={`max-w-[260px] ${pill(!!current)}`}
+    />
   );
 }
 
@@ -107,20 +105,13 @@ export function SortSelect({ value, options, onChange }: {
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="relative">
-      <select
-        aria-label="Sắp xếp"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-[42px] appearance-none rounded-full pl-[16px] pr-[38px] font-medium text-[13px] outline-none cursor-pointer border-[1.5px] bg-[var(--bf-soft)] focus:border-[var(--bf-ink)] ${value ? "border-[var(--bf-ink)]" : "border-transparent"}`}
-      >
-        <option value="">Sắp xếp: Mặc định</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-[14px] top-1/2 -translate-y-1/2 size-[15px] text-[var(--bf-ink3)]" />
-    </div>
+    <SelectMenu
+      ariaLabel="Sắp xếp"
+      value={value}
+      options={[{ value: "", label: "Sắp xếp: Mặc định" }, ...options.map((o) => ({ value: o.value, label: o.label }))]}
+      onChange={onChange}
+      className={pill(!!value)}
+    />
   );
 }
 
