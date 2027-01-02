@@ -146,6 +146,9 @@ async def create_item(
     item = await dal_cls(session).create(company_id=company_id, **_parse(schema, payload))
     data = _to_dict(item)
     await session.commit()
+    # Sync to Qdrant in background
+    from app.agents.shared.qdrant_sync import sync_single_background
+    sync_single_background(str(company_id), kind, str(item.id), "upsert")
     return data
 
 
@@ -159,6 +162,8 @@ async def update_item(
     await _get_item(dal, company_id, item_id)
     data = _to_dict(await dal.update(item_id, **_parse(schema, payload)))
     await session.commit()
+    from app.agents.shared.qdrant_sync import sync_single_background
+    sync_single_background(str(company_id), kind, str(item_id), "upsert")
     return data
 
 
@@ -170,6 +175,8 @@ async def delete_item(
     await _get_item(dal, company_id, item_id)
     await dal.delete(item_id)
     await session.commit()
+    from app.agents.shared.qdrant_sync import sync_single_background
+    sync_single_background(str(company_id), kind, str(item_id), "delete")
 
 
 @router.put("/{company_id}", response_model=CompanyResponse)
@@ -185,4 +192,6 @@ async def update_company(
         await session.commit()
     except IntegrityError as e:
         raise BadRequestException("Mã số thuế đã thuộc doanh nghiệp khác") from e
+    from app.agents.shared.qdrant_sync import sync_single_background
+    sync_single_background(str(company_id), "company", str(company_id), "upsert")
     return CompanyResponse.model_validate(company)

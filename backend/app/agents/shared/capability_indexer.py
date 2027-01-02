@@ -177,6 +177,26 @@ def build_evidence_chunks(capabilities: dict) -> list[EvidenceChunk]:
             source_name=e.get("equipment_name", ""),
         ))
 
+    # Approved supplementary suggestions (guarantee/legal/declaration)
+    for s in capabilities.get("approved_suggestions", []):
+        cap_type = s.get("capability_type", "")
+        summary = s.get("summary", "")
+        evidence = s.get("evidence_text", "")
+        data = s.get("suggested_data", {})
+
+        text = f"{cap_type}: {summary}. {evidence}" if evidence else f"{cap_type}: {summary}."
+        if data.get("description"):
+            text += f" {data['description']}"
+        if data.get("content_summary"):
+            text += f" {data['content_summary']}"
+
+        chunks.append(EvidenceChunk(
+            text=text, evidence_type=cap_type,
+            source_id=str(s.get("id", "")),
+            source_name=summary or cap_type,
+            metadata=data,
+        ))
+
     logger.info(f"Built {len(chunks)} evidence chunks from capabilities")
     return chunks
 
@@ -184,13 +204,13 @@ def build_evidence_chunks(capabilities: dict) -> list[EvidenceChunk]:
 def index_capabilities(company_id: str, capabilities: dict) -> str:
     """
     Embed hồ sơ năng lực DN → Qdrant.
-    Chạy 1 lần khi DN cập nhật năng lực, tái sử dụng cho mọi gói thầu.
 
-    IMPORTANT: Uses upsert with stable IDs instead of recreating collection.
-    This preserves evidence points added by activity uploads.
-    Capability points use IDs in range [0, 100_000).
-    Evidence points from activity uploads use hashed IDs > 100_000.
+    Uses stable hash IDs (sha256 of source_table:record_id) so upsert
+    overwrites existing points without needing to delete first.
+    Activity evidence points (from uploads) are preserved.
     """
+    from app.agents.shared.qdrant_sync import _build_point_id
+
     chunks = build_evidence_chunks(capabilities)
     if not chunks:
         logger.warning("No capability chunks to index")
@@ -208,36 +228,27 @@ def index_capabilities(company_id: str, capabilities: dict) -> str:
             vectors_config=VectorParams(size=EMBED_DIM, distance=Distance.COSINE),
         )
 
-    # Delete old capability points (IDs 0..99999) before re-inserting
-    # This preserves evidence points (IDs >= 100_000) from activity uploads
-    try:
-        from qdrant_client.models import FilterSelector, HasIdCondition
-        old_ids = list(range(min(len(chunks) + 100, 100_000)))
-        if old_ids:
-            client.delete(
-                collection_name=collection_name,
-                points_selector=FilterSelector(
-                    filter=Filter(must=[HasIdCondition(has_id=old_ids)])
-                ),
-            )
-    except Exception as e:
-        logger.warning(f"Failed to delete old capability points: {e}")
-
     # Embed all chunks in 1 batch
     texts = [c.text for c in chunks]
     vectors = _embed_texts(texts, node="capability_index")
 
-    # Upsert with stable IDs in [0, len(chunks))
+    # Upsert with stable hash IDs (deterministic, no delete needed)
+    now_iso = date.today().isoformat()
     points = []
-    for i, (chunk, vec) in enumerate(zip(chunks, vectors)):
+    for chunk, vec in zip(chunks, vectors):
+        pid = _build_point_id(chunk.evidence_type, chunk.source_id)
         points.append(PointStruct(
-            id=i,
+            id=pid,
             vector=vec,
             payload={
                 "text": chunk.text,
                 "evidence_type": chunk.evidence_type,
+                "source_table": chunk.evidence_type,
                 "source_id": chunk.source_id,
                 "source_name": chunk.source_name,
+                "status": "active",
+                "db_updated_at": now_iso,
+                "company_id": company_id,
                 "metadata": chunk.metadata,
                 "point_source": "capability_index",
             },
@@ -291,8 +302,8 @@ def retrieve_evidence(
 
     query_vec = _embed_texts([requirement_text], node="evidence_query")[0]
 
-    # Build filter
-    conditions = []
+    # Build filter — only active points
+    conditions = [FieldCondition(key="status", match=MatchValue(value="active"))]
     if allowed_types:
         conditions.append(FieldCondition(
             key="evidence_type", match=MatchAny(any=allowed_types),

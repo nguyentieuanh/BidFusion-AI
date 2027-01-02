@@ -109,10 +109,24 @@ def _load_capabilities(engine, company_id: str) -> dict:
                     if hasattr(v, 'isoformat'): company[k] = v.isoformat()
                     elif hasattr(v, 'hex'): company[k] = str(v)
 
+            # Approved supplementary suggestions
+            sugg_rows = session.execute(text(
+                "SELECT id, capability_type, summary, evidence_text, suggested_data "
+                "FROM capability_suggestions WHERE company_id = :cid AND status = 'approved'"
+            ), {"cid": company_id}).fetchall()
+            approved_suggestions = []
+            for row in sugg_rows:
+                d = dict(row._mapping)
+                for k, v in d.items():
+                    if hasattr(v, 'isoformat'): d[k] = v.isoformat()
+                    elif hasattr(v, 'hex'): d[k] = str(v)
+                approved_suggestions.append(d)
+
             return {
                 "company": company, "contracts": q("contracts"), "personnel": q("personnel"),
                 "financials": q("financials"), "certifications": q("certifications"),
                 "partners": q("partners"), "equipment": q("equipment"),
+                "approved_suggestions": approved_suggestions,
             }
     except Exception as e:
         logger.warning(f"[_load_capabilities] Failed: {e}")

@@ -13,8 +13,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         is_pdf = request.url.path.endswith("/pdf")
 
         if is_pdf:
-            response.headers["X-Frame-Options"] = "SAMEORIGIN"
-            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'self' http://localhost:* https://localhost:*"
+            response.headers["X-Frame-Options"] = "ALLOWALL"
+            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'self' http://localhost:* https://localhost:* https://*.trycloudflare.com"
         else:
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
