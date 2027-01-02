@@ -423,9 +423,9 @@ export default function TendersPage() {
               Xoá lọc
             </button>
           )}
-          <div className="flex-1" />
-          {/* Search within table */}
-          <div className="max-w-[320px] flex items-center gap-2 bg-[var(--bf-soft)] rounded-full px-[14px] h-[42px] flex-1">
+          {/* Tìm kiếm + thêm mới: không đủ chỗ thì cả cụm xuống dòng */}
+          <div className="ml-auto flex items-center gap-2">
+          <div className="w-[280px] flex items-center gap-2 bg-[var(--bf-soft)] rounded-full px-[14px] h-[42px]">
             <Search className="size-[18px] text-[var(--bf-ink3)] flex-shrink-0" />
             <input
               className="border-0 bg-transparent outline-none w-full font-medium text-[13px]"
@@ -435,6 +435,7 @@ export default function TendersPage() {
             />
           </div>
           <UploadTenderDialog />
+          </div>
         </header>
 
         {isLoading && (
