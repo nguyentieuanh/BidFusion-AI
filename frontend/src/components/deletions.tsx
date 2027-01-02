@@ -3,8 +3,9 @@
 /** Xoá mềm / khôi phục tiêu chí và việc cần làm của gói thầu. */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronUp, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, RotateCcw, Trash2 } from "lucide-react";
 
+import { ConfirmDialog, DIALOG_PRIMARY, DIALOG_SECONDARY, Modal } from "@/components/confirm-dialog";
 import apiClient from "@/lib/api-client";
 
 export interface Deletion<TRequirement = unknown, TMatching = unknown, TActivity = unknown> {
@@ -63,23 +64,6 @@ export function DeleteButton({ onClick, className = "" }: { onClick: () => void;
   );
 }
 
-function Modal({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-label={title} className="bg-[var(--bf-card)] rounded-[22px] p-6 w-full max-w-[460px] shadow-2xl space-y-3">
-        <h3 className="text-[17px] font-bold flex items-center gap-2">
-          <AlertTriangle className="size-5 text-[var(--bf-amt)]" />
-          {title}
-        </h3>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-const SECONDARY = "px-4 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-soft)] text-[var(--bf-ink2)] cursor-pointer";
-const PRIMARY = "inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-bold bg-[var(--bf-g)] text-white cursor-pointer disabled:opacity-50";
-
 export function DeleteDialog({ tenderId, target, onClose }: { tenderId: string; target: DeletionTarget; onClose: () => void }) {
   const [reason, setReason] = useState("");
   const refresh = useRefreshTender(tenderId);
@@ -116,8 +100,8 @@ export function DeleteDialog({ tenderId, target, onClose }: { tenderId: string; 
       </label>
       {mutation.isError && <p role="alert" className="text-[12px] font-semibold text-[var(--bf-redt)]">{errorMessage(mutation.error)}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={SECONDARY}>Huỷ</button>
-        <button type="button" onClick={() => mutation.mutate()} disabled={!reason.trim() || mutation.isPending} className={PRIMARY}>
+        <button type="button" onClick={onClose} className={DIALOG_SECONDARY}>Huỷ</button>
+        <button type="button" onClick={() => mutation.mutate()} disabled={!reason.trim() || mutation.isPending} className={DIALOG_PRIMARY}>
           {mutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
           Xoá
         </button>
@@ -128,24 +112,13 @@ export function DeleteDialog({ tenderId, target, onClose }: { tenderId: string; 
 
 export function ReanalyzeDialog({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }) {
   return (
-    <Modal title="Bóc tách lại từ đầu?">
-      <p className="text-[13px] font-medium text-[var(--bf-ink2)]">
-        Các yêu cầu sẽ được bóc tách mới. Những nội dung bạn đã xoá có thể xuất hiện trở lại.
-      </p>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={SECONDARY}>Huỷ</button>
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onConfirm();
-          }}
-          className={PRIMARY}
-        >
-          Tiếp tục
-        </button>
-      </div>
-    </Modal>
+    <ConfirmDialog
+      title="Bóc tách lại từ đầu?"
+      message="Các yêu cầu sẽ được bóc tách mới. Những nội dung bạn đã xoá có thể xuất hiện trở lại."
+      confirmLabel="Tiếp tục"
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 

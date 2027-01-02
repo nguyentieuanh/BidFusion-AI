@@ -4,6 +4,7 @@ import { use, useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   DeleteButton, DeleteDialog, DeletedSection, ReanalyzeDialog, useDeletions,
   type Deletion, type DeletionTarget,
@@ -252,18 +253,6 @@ function getGroupConfig(group: string) {
 
 /* ------------------------------------------------------------------ */
 /*  Status tag                                                         */
-/* ------------------------------------------------------------------ */
-
-function statusTag(status: string) {
-  return (
-    <span className={`inline-flex items-center gap-1 text-[12.5px] font-bold rounded-full px-[11px] py-[3px] whitespace-nowrap ${statusCls(status)}`}>
-      {statusLabel(status)}
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Conclusion tag                                                     */
 /* ------------------------------------------------------------------ */
 
 function eligibilityLabel(result: WinProbability | undefined): string | null {
@@ -1247,6 +1236,7 @@ function ActivitiesTab({
   const queryClient = useQueryClient();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newPriority, setNewPriority] = useState<ActivityPriority>("medium");
@@ -1486,8 +1476,8 @@ function ActivitiesTab({
         </button>
         <button
           onClick={() => {
-            if (activities.length > 0 && !confirm("Xóa tất cả việc AI đã tạo và tạo lại?")) return;
-            generateMutation.mutate();
+            if (activities.length > 0) setConfirmRegenerate(true);
+            else generateMutation.mutate();
           }}
           disabled={generateMutation.isPending}
           className="inline-flex items-center gap-1.5 px-3 py-[6px] rounded-full font-semibold text-[12.5px] bg-[var(--bf-g)] text-white hover:bg-[var(--bf-inv)] transition-all disabled:opacity-60 cursor-pointer"
@@ -1500,6 +1490,16 @@ function ActivitiesTab({
           {activities.length > 0 ? "Tạo lại từ AI" : "Tạo từ AI"}
         </button>
       </div>
+
+      {confirmRegenerate && (
+        <ConfirmDialog
+          title="Tạo lại việc từ AI?"
+          message="Toàn bộ việc do AI tạo sẽ bị xoá và tạo lại, kể cả trạng thái đã hoàn thành. Việc bạn tự thêm được giữ nguyên."
+          confirmLabel="Tạo lại"
+          onConfirm={() => generateMutation.mutate()}
+          onClose={() => setConfirmRegenerate(false)}
+        />
+      )}
 
       {/* Inline add form */}
       {showAddForm && (
@@ -2200,7 +2200,7 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
   }
 
   return (
-    <div className="flex flex-col gap-[14px] h-[calc(100vh-5rem)]">
+    <div className="flex flex-col gap-[14px] h-[calc(100vh-5rem)] lg:h-[calc(100vh-36px)] lg:-mb-[46px]">
       {/* Header */}
       <div className="flex items-center gap-3 shrink-0">
         <button
@@ -2211,18 +2211,11 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
           <span className="hidden sm:inline">Quay lại</span>
         </button>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <h1 className="text-[17px] font-bold tracking-[-0.015em] truncate">{tender.title}</h1>
-            {statusTag(isAnalyzing ? "analyzing" : (analysisData?.status || tender.status))}
-            {activitiesProgress && activitiesProgress.pending > 0 && (
-              <button
-                onClick={() => setActiveTab("activities")}
-                className="inline-flex items-center gap-1 text-[12px] font-bold rounded-full px-[10px] py-[3px] whitespace-nowrap bg-[var(--bf-redbg)] text-[var(--bf-redt)] hover:opacity-80 transition-opacity"
-              >
-                <span className="inline-block size-[6px] rounded-full bg-[var(--bf-redt)]" />
-                {activitiesProgress.pending} việc cần xử lý
-              </button>
-            )}
+            <button onClick={openEdit} className="shrink-0 p-1 rounded-full hover:bg-[var(--bf-card)] text-[var(--bf-ink3)] hover:text-[var(--bf-g)] transition-colors cursor-pointer" title="Sửa thông tin" aria-label="Sửa thông tin">
+              <PenLine className="size-3.5" />
+            </button>
           </div>
           <div className="flex items-center gap-2 text-[13px] text-[var(--bf-ink2)] mt-1 font-medium flex-wrap">
             {tender.tender_code && <span className="font-mono">{tender.tender_code}</span>}
@@ -2238,18 +2231,6 @@ export default function TenderDetailPage({ params }: { params: Promise<{ id: str
                 <span className="font-bold text-[var(--bf-ink)]">{fmt(tender.estimated_value)}</span>
               </>
             )}
-            {analysisData?.win_probability != null && (
-              <>
-                <span>&middot;</span>
-                <span className="font-bold text-[var(--bf-g)]">
-                  {Math.round(analysisData.win_probability * 100)}% điều kiện dự thầu
-                  {eligibilityLabel(analysis?.win_probability) && ` · ${eligibilityLabel(analysis?.win_probability)}`}
-                </span>
-              </>
-            )}
-            <button onClick={openEdit} className="p-1 rounded-full hover:bg-[var(--bf-soft)] text-[var(--bf-ink3)] hover:text-[var(--bf-g)] transition-colors cursor-pointer" title="Sửa thông tin">
-              <PenLine className="size-3.5" />
-            </button>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">

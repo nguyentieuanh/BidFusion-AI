@@ -10,7 +10,7 @@ import apiClient from "@/lib/api-client";
 import {
   LayoutDashboard, Search, CircleCheckBig, BarChart3, FolderOpen,
   Building2, GitBranch, Users, Settings, LogOut, Menu, Loader2, X,
-  ChevronRight, List, Filter, Link2, Clock, Stamp, FileCheck, Bell,
+  ChevronRight, PanelLeftClose, PanelLeftOpen, List, Filter, Link2, Clock, Stamp, FileCheck, Bell,
   User, DollarSign, Sparkles, Shield, FileText,
 } from "lucide-react";
 import { cn } from "cn";
@@ -103,7 +103,11 @@ function BidFusionIcon() {
   );
 }
 
-function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarNav({ collapsed = false, onExpand, onNavigate }: {
+  collapsed?: boolean;
+  onExpand?: () => void;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const { isAdmin, user } = useAuth();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -131,9 +135,13 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 
         return (
           <div key={group.title}>
-            <p className="px-3 pt-[14px] pb-[6px] text-[12.5px] font-semibold text-[var(--bf-ink3)]">
-              {group.title}
-            </p>
+            {collapsed ? (
+              <div className="mx-2 my-2 border-t border-[var(--bf-line)]" />
+            ) : (
+              <p className="px-3 pt-[14px] pb-[6px] text-[12.5px] font-semibold text-[var(--bf-ink3)]">
+                {group.title}
+              </p>
+            )}
             {visibleItems.map((rawItem) => {
               // Inject dynamic badge for "Hồ sơ năng lực"
               const item = rawItem.href === "/company" && pendingBadge > 0
@@ -146,6 +154,38 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                 .filter(h => pathname === h || pathname.startsWith(h + "/"))
                 .sort((a, b) => b.length - a.length)[0];
               const isActive = !hasSubs && item.href === bestMatch;
+
+              if (collapsed) {
+                const active = hasSubs ? item.subs!.some((sub) => pathname === sub.href) : isActive;
+                const className = cn(
+                  "relative grid place-items-center size-[42px] mx-auto mb-[2px] rounded-full transition-all duration-150 cursor-pointer",
+                  active ? "bg-[var(--bf-g)] text-white" : "text-[var(--bf-ink2)] hover:bg-[var(--bf-inv)] hover:text-white",
+                );
+                return hasSubs ? (
+                  <button
+                    key={item.label}
+                    type="button"
+                    title={item.label}
+                    aria-label={item.label}
+                    className={className}
+                    onClick={() => {
+                      setExpanded((prev) => ({ ...prev, [item.label]: true }));
+                      onExpand?.();
+                    }}
+                  >
+                    {item.icon}
+                  </button>
+                ) : (
+                  <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} className={className}>
+                    {item.icon}
+                    {item.badge != null && item.badge > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 text-[10px] font-bold min-w-[16px] text-center rounded-full px-1 bg-[var(--bf-inv)] text-white">
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              }
 
               if (hasSubs) {
                 return (
@@ -222,11 +262,57 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (!user) return null;
+
+  return (
+    <div className="relative shrink-0 pt-2 border-t border-[var(--bf-line)]">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        title={user.full_name}
+        className={cn(
+          "flex items-center gap-[10px] w-full rounded-full py-[6px] font-semibold text-[13.5px] hover:bg-[var(--bf-soft)] transition-colors cursor-pointer",
+          collapsed ? "justify-center" : "px-2",
+        )}
+      >
+        <span className="w-[30px] h-[30px] shrink-0 rounded-full bg-[var(--bf-inv)] text-white grid place-items-center text-[12px] font-bold">
+          {getInitials(user.full_name)}
+        </span>
+        {!collapsed && <span className="truncate">{user.full_name}</span>}
+      </button>
+      {open && (
+        <div className="absolute left-0 bottom-[52px] w-[228px] bg-[var(--bf-card)] rounded-[18px] p-2 shadow-[0_18px_50px_rgba(0,0,0,.16)] z-50">
+          <div className="px-[10px] py-[6px] text-[12.5px] text-[var(--bf-ink3)] break-all">{user.email}</div>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              router.replace("/login");
+            }}
+            className="flex gap-[10px] items-center w-full text-left px-[10px] py-[9px] rounded-[12px] font-semibold text-[13px] hover:bg-[var(--bf-inv)] hover:text-white transition-colors cursor-pointer"
+          >
+            <LogOut className="size-[18px]" />
+            Đăng xuất
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SIDEBAR_KEY = "bf-sidebar-collapsed";
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { user, token, logout } = useAuth();
+  const { token } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== "undefined" && window.localStorage.getItem(SIDEBAR_KEY) === "1",
+  );
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
@@ -245,30 +331,49 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  function handleLogout() {
-    logout();
-    router.replace("/login");
+  function toggleSidebar(next: boolean) {
+    setCollapsed(next);
+    window.localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
   }
+
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
 
   return (
     <div className="min-h-screen bg-[var(--bf-bg)]">
       {/* Desktop sidebar */}
       <aside
-        className="hidden lg:flex flex-col fixed z-30 top-[14px] left-[14px] bottom-[14px] w-[252px] bg-[var(--bf-card)] rounded-[22px] p-4 px-3 overflow-y-auto"
-        style={{ scrollbarWidth: "none" }}
+        className={cn(
+          "hidden lg:flex flex-col fixed z-30 top-[14px] left-[14px] bottom-[14px] bg-[var(--bf-card)] rounded-[22px] py-4 transition-[width] duration-200",
+          collapsed ? "w-[68px] px-2" : "w-[252px] px-3",
+        )}
       >
-        <div className="flex items-center gap-[10px] px-2 pt-[2px] pb-4">
+        <div className={cn("flex items-center gap-[10px] pt-[2px] pb-4", collapsed ? "flex-col" : "px-2")}>
           <BidFusionIcon />
-          <span className="font-bold text-[17px] tracking-[-0.02em]">BidFusion</span>
+          {!collapsed && <span className="font-bold text-[17px] tracking-[-0.02em]">BidFusion</span>}
+          <button
+            type="button"
+            onClick={() => toggleSidebar(!collapsed)}
+            title={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+            aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+            className={cn(
+              "size-[34px] rounded-full grid place-items-center text-[var(--bf-ink3)] hover:bg-[var(--bf-soft)] hover:text-[var(--bf-ink)] transition-colors cursor-pointer",
+              !collapsed && "ml-auto",
+            )}
+          >
+            <ToggleIcon className="size-[18px]" />
+          </button>
         </div>
-        <div className="flex-1"><SidebarNav /></div>
+        <div className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
+          <SidebarNav collapsed={collapsed} onExpand={() => toggleSidebar(false)} />
+        </div>
+        <UserMenu collapsed={collapsed} />
       </aside>
 
       {/* Mobile sidebar overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute top-[14px] left-[14px] bottom-[14px] w-[252px] bg-[var(--bf-card)] rounded-[22px] p-4 px-3 overflow-y-auto shadow-xl" style={{ scrollbarWidth: "none" }}>
+          <aside className="absolute top-[14px] left-[14px] bottom-[14px] w-[252px] flex flex-col bg-[var(--bf-card)] rounded-[22px] p-4 px-3 shadow-xl">
             <div className="flex items-center gap-[10px] px-2 pt-[2px] pb-4">
               <BidFusionIcon />
               <span className="font-bold text-[17px] tracking-[-0.02em]">BidFusion</span>
@@ -276,52 +381,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <X className="size-[18px]" />
               </button>
             </div>
-            <SidebarNav onNavigate={() => setMobileOpen(false)} />
+            <div className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
+              <SidebarNav onNavigate={() => setMobileOpen(false)} />
+            </div>
+            <UserMenu />
           </aside>
         </div>
       )}
 
       {/* Main content */}
-      <div className="lg:ml-[280px] max-w-[1500px] px-[22px] lg:px-[14px] pb-[60px]">
-        {/* Top bar */}
-        <header className="flex items-center gap-[10px] sticky top-0 pt-[14px] pb-2 -mt-[14px] z-20" style={{ background: "linear-gradient(var(--bf-bg) 82%, transparent)" }}>
-          <button className="lg:hidden flex items-center justify-center gap-2 bg-[var(--bf-card)] rounded-full h-[44px] px-4 font-semibold text-[13.5px]" onClick={() => setMobileOpen(true)}>
+      <div className={cn("max-w-[1500px] px-[22px] lg:px-[14px] pb-[60px] transition-[margin] duration-200", collapsed ? "lg:ml-[96px]" : "lg:ml-[280px]")}>
+        {/* Top bar (chỉ màn hình nhỏ) */}
+        <header className="lg:hidden flex items-center sticky top-0 pt-[14px] pb-2 z-20" style={{ background: "linear-gradient(var(--bf-bg) 82%, transparent)" }}>
+          <button aria-label="Mở menu" className="flex items-center justify-center bg-[var(--bf-card)] rounded-full h-[44px] px-4" onClick={() => setMobileOpen(true)}>
             <Menu className="size-[18px]" />
           </button>
-
-          <div className="flex-1" />
-
-          {/* User */}
-          {user && (
-            <div className="relative">
-              <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="flex items-center gap-2 bg-[var(--bf-card)] rounded-full h-[44px] px-4 font-semibold text-[13.5px] hover:bg-[var(--bf-inv)] hover:text-white transition-colors"
-              >
-                <div className="w-[30px] h-[30px] rounded-full bg-[var(--bf-inv)] text-white grid place-items-center text-[12px] font-bold">
-                  {getInitials(user.full_name)}
-                </div>
-                <span className="hidden sm:block">{user.full_name}</span>
-              </button>
-              {userMenuOpen && (
-                <div className="absolute right-0 top-[52px] w-[280px] bg-[var(--bf-card)] rounded-[18px] p-2 shadow-[0_18px_50px_rgba(0,0,0,.16)] z-50">
-                  <div className="px-[10px] py-[6px] text-[12.5px] text-[var(--bf-ink3)]">
-                    {user.email}
-                  </div>
-                  <button
-                    onClick={handleLogout}
-                    className="flex gap-[10px] items-center w-full text-left px-[10px] py-[9px] rounded-[12px] font-semibold text-[13px] hover:bg-[var(--bf-inv)] hover:text-white transition-colors"
-                  >
-                    <LogOut className="size-[18px]" />
-                    Đăng xuất
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
         </header>
 
-        <main className="min-h-[70vh] pt-[22px]">
+        <main className="min-h-[70vh] pt-[14px] lg:pt-[22px]">
           {children}
         </main>
       </div>

@@ -363,9 +363,9 @@ export default function TendersPage() {
     },
   });
 
-  const query = searchText.toLowerCase();
+  const query = searchText.trim().toLowerCase();
   const filtered = tenders?.filter(t =>
-    (!query || t.title.toLowerCase().includes(query) || !!t.procuring_entity?.toLowerCase().includes(query)) &&
+    (!query || t.title.toLowerCase().includes(query) || !!t.tender_code?.toLowerCase().includes(query) || !!t.procuring_entity?.toLowerCase().includes(query)) &&
     (!filters.status || t.status?.toLowerCase() === filters.status) &&
     matchesOption(DEADLINE_OPTIONS, filters.deadline, t) &&
     matchesOption(VALUE_OPTIONS, filters.value, t) &&
@@ -432,7 +432,7 @@ export default function TendersPage() {
             <Search className="size-[18px] text-[var(--bf-ink3)] flex-shrink-0" />
             <input
               className="border-0 bg-transparent outline-none w-full font-medium text-[13px]"
-              placeholder="Tìm kiếm..."
+              placeholder="Tên, mã TBMT, chủ đầu tư..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
             />

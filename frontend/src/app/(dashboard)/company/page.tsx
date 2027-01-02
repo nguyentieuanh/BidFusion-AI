@@ -29,6 +29,7 @@ import {
 import type { CapabilitySuggestion } from "@/lib/types";
 import { CapabilityDialog, CompanyDialog, BUTTON_PRIMARY, CAPABILITY, CapabilityActions, type CapabilityKind } from "@/components/capability";
 import { Paginated } from "@/components/paginated";
+import { arrange, byText, byValue, SearchBox, SortSelect, type SortOption } from "@/components/list-controls";
 
 interface CompanyCapability {
   company: {
@@ -161,9 +162,45 @@ const tabs = [
   { key: "changelog", label: "Cập nhật & Đánh giá", icon: <History className="size-3.5" /> },
 ];
 
+type Row<K extends CapabilityKind> = CompanyCapability[K][number];
+
+const SORTS: { [K in CapabilityKind]: SortOption<Row<K>>[] } = {
+  contracts: [
+    { value: "newest", label: "Hoàn thành mới nhất", compare: byValue((c) => c.completion_date, "desc") },
+    { value: "oldest", label: "Hoàn thành cũ nhất", compare: byValue((c) => c.completion_date, "asc") },
+    { value: "value-desc", label: "Giá trị cao nhất", compare: byValue((c) => c.contract_value, "desc") },
+    { value: "value-asc", label: "Giá trị thấp nhất", compare: byValue((c) => c.contract_value, "asc") },
+    { value: "name", label: "Tên A → Z", compare: byText((c) => c.contract_name) },
+  ],
+  personnel: [
+    { value: "name", label: "Họ tên A → Z", compare: byText((p) => p.full_name) },
+    { value: "exp-desc", label: "Kinh nghiệm nhiều nhất", compare: byValue((p) => p.years_experience, "desc") },
+    { value: "exp-asc", label: "Kinh nghiệm ít nhất", compare: byValue((p) => p.years_experience, "asc") },
+  ],
+  financials: [
+    { value: "year-desc", label: "Năm mới nhất", compare: byValue((f) => f.year, "desc") },
+    { value: "year-asc", label: "Năm cũ nhất", compare: byValue((f) => f.year, "asc") },
+    { value: "revenue-desc", label: "Doanh thu cao nhất", compare: byValue((f) => f.revenue, "desc") },
+  ],
+  certifications: [
+    { value: "name", label: "Tên A → Z", compare: byText((c) => c.cert_name) },
+    { value: "expiry", label: "Sắp hết hạn trước", compare: byValue((c) => c.expiry_date, "asc") },
+  ],
+  partners: [
+    { value: "name", label: "Tên A → Z", compare: byText((p) => p.partner_name) },
+    { value: "since", label: "Hợp tác lâu nhất", compare: byValue((p) => p.cooperation_since, "asc") },
+  ],
+  equipment: [
+    { value: "name", label: "Tên A → Z", compare: byText((e) => e.equipment_name) },
+    { value: "quantity", label: "Số lượng nhiều nhất", compare: byValue((e) => e.quantity, "desc") },
+  ],
+};
+
 export default function CompanyPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("contracts");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("");
   const [adding, setAdding] = useState(false);
   const [editingCompany, setEditingCompany] = useState(false);
 
@@ -213,6 +250,14 @@ export default function CompanyPage() {
   }
 
   const { company, contracts, personnel, financials, certifications, partners, equipment } = capQuery.data;
+  const shown = {
+    contracts: arrange(contracts, query, (c) => [c.contract_name, c.contract_number, c.client_name], SORTS.contracts, sort),
+    personnel: arrange(personnel, query, (p) => [p.full_name, p.position, p.education, ...(p.certifications ?? [])], SORTS.personnel, sort),
+    financials: arrange(financials, query, (f) => [f.year, f.auditor], SORTS.financials, sort),
+    certifications: arrange(certifications, query, (c) => [c.cert_name, c.issuer, c.scope], SORTS.certifications, sort),
+    partners: arrange(partners, query, (p) => [p.partner_name, p.partnership_type, p.capability], SORTS.partners, sort),
+    equipment: arrange(equipment, query, (e) => [e.equipment_name, e.status_label, e.description], SORTS.equipment, sort),
+  };
 
   return (
     <div className="flex flex-col gap-[14px]">
@@ -223,15 +268,6 @@ export default function CompanyPage() {
             Thông tin doanh nghiệp và bằng chứng năng lực dùng để đối chiếu với hồ sơ mời thầu.
           </p>
         </div>
-        {activeTab in CAPABILITY && (
-          <>
-            <button type="button" onClick={() => setAdding(true)} className={BUTTON_PRIMARY}>
-              <Plus className="size-4" />
-              Thêm {CAPABILITY[activeTab as CapabilityKind].label}
-            </button>
-            <CapabilityDialog open={adding} onClose={() => setAdding(false)} companyId={company.id} kind={activeTab as CapabilityKind} />
-          </>
-        )}
       </div>
 
       {/* Company header card */}
@@ -309,7 +345,11 @@ export default function CompanyPage() {
           return (
             <button
               key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => {
+                setActiveTab(tab.key);
+                setQuery("");
+                setSort("");
+              }}
               className={`flex-shrink-0 whitespace-nowrap px-[10px] py-2 rounded-full font-semibold text-[13px] transition-all duration-200 flex items-center gap-1 ${
                 activeTab === tab.key
                   ? "bg-[var(--bf-g)] text-white"
@@ -334,8 +374,21 @@ export default function CompanyPage() {
 
       {/* Tab content */}
       <div className="bg-[var(--bf-card)] rounded-[22px] p-5">
+        {activeTab in CAPABILITY && (
+          <header className="flex items-center gap-2 mb-[14px] flex-wrap">
+            <SortSelect value={sort} options={SORTS[activeTab as CapabilityKind]} onChange={setSort} />
+            <div className="flex-1" />
+            <SearchBox value={query} placeholder="Tìm kiếm..." onChange={setQuery} />
+            <button type="button" onClick={() => setAdding(true)} className={BUTTON_PRIMARY}>
+              <Plus className="size-4" />
+              Thêm {CAPABILITY[activeTab as CapabilityKind].label}
+            </button>
+            <CapabilityDialog open={adding} onClose={() => setAdding(false)} companyId={company.id} kind={activeTab as CapabilityKind} />
+          </header>
+        )}
+
         {activeTab === "contracts" && (
-          <Paginated items={contracts}>
+          <Paginated items={shown.contracts} resetKey={query + sort}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -380,7 +433,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "personnel" && (
-          <Paginated items={personnel}>
+          <Paginated items={shown.personnel} resetKey={query + sort}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -434,7 +487,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "financials" && (
-          <Paginated items={financials}>
+          <Paginated items={shown.financials} resetKey={query + sort}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -478,7 +531,7 @@ export default function CompanyPage() {
 
         {activeTab === "certifications" && (
           <div className="grid gap-[14px] sm:grid-cols-2">
-            {certifications.map((c) => (
+            {shown.certifications.map((c) => (
               <div key={c.id} className="bg-[var(--bf-soft)] rounded-[18px] p-[18px]">
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-bold text-[14.5px]">{c.cert_name}</span>
@@ -497,7 +550,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "partners" && (
-          <Paginated items={partners}>
+          <Paginated items={shown.partners} resetKey={query + sort}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
@@ -538,7 +591,7 @@ export default function CompanyPage() {
         )}
 
         {activeTab === "equipment" && (
-          <Paginated items={equipment}>
+          <Paginated items={shown.equipment} resetKey={query + sort}>
             {(rows) => (
               <div className="overflow-x-auto -mx-2">
                 <table className="w-full border-collapse">
