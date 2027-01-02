@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueries } from "@tanstack/react-query";
+import { useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import apiClient from "@/lib/api-client";
 import Link from "next/link";
@@ -8,8 +8,8 @@ import { HoursCard } from "@/components/charts";
 import { SHOW_BID_PLANNING, SHOW_BID_RESULTS } from "@/lib/features";
 import { ResultsSection } from "@/components/results-section";
 import {
-  AnalyzedCard, DueSoonCard, LowMatchCard,
-  DUE_SOON_DAYS, LOW_MATCH_PERCENT, type LoadState,
+  AnalyzedCard, DueSoonCard, WinProbabilityCard,
+  DUE_SOON_DAYS, LOW_MATCH_PERCENT, type LoadState, type TenderProgress,
 } from "@/components/overview-cards";
 
 interface TenderItem {
@@ -63,6 +63,19 @@ export default function DashboardPage() {
     })),
   });
 
+  // Fetch activity progress for analyzed tenders
+  const analyzedTenders = tenders.filter(t => {
+    const s = t.status?.toLowerCase();
+    return s === "analyzed" || s === "submitted" || s === "preparing";
+  });
+  const progressQueries = useQueries({
+    queries: analyzedTenders.map((t) => ({
+      queryKey: ["tender-activities-progress", t.id],
+      queryFn: async () => (await apiClient.get(`/tenders/${t.id}/activities/progress`)).data as { total: number; done: number; weighted_progress: number },
+      staleTime: 30_000,
+    })),
+  });
+
   const listState = loadState([tendersQuery]);
   const analysisState = listState === "ready" ? loadState(analysisQueries) : listState;
   const dueSoon = tenders
@@ -78,7 +91,23 @@ export default function DashboardPage() {
     const score = analysisQueries[i]?.data?.win_probability;
     return score == null ? [] : [{ id: t.id, title: t.title, percent: Math.round(score * 100) }];
   });
-  const lowMatch = scored.filter((t) => t.percent < LOW_MATCH_PERCENT).sort((a, b) => a.percent - b.percent);
+  // All scored tenders, excluding submitted
+  const submittedIds = new Set(tenders.filter(t => t.status?.toLowerCase() === "submitted").map(t => t.id));
+  const allScored = scored.filter(t => !submittedIds.has(t.id));
+
+  // Build activity progress rows
+  const tenderProgress: TenderProgress[] = analyzedTenders.flatMap((t, i) => {
+    const p = progressQueries[i]?.data;
+    if (!p || p.total === 0) return [];
+    return [{
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      progress: p.weighted_progress,
+      done: p.done,
+      total: p.total,
+    }];
+  });
 
   // Một gói tính là đã phân tích khi có kết quả và lần chạy gần nhất không lỗi.
   const notAnalyzed = tenders.flatMap((t, i) => {
@@ -142,9 +171,11 @@ export default function DashboardPage() {
       {/* Chỉ số */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-[14px]">
         <DueSoonCard state={listState} tenders={dueSoon} />
-        <LowMatchCard
+        <WinProbabilityCard
           state={analysisState}
-          tenders={lowMatch}
+          tenders={allScored}
+          progressState={loadState([tendersQuery, ...progressQueries])}
+          progressTenders={tenderProgress}
         />
         <AnalyzedCard
           state={analysisState}

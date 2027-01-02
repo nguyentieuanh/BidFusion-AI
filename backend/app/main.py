@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import v1_router
 from app.config import settings
 from app.core.cache import redis_client
+from app.core.rate_limiter import RateLimitMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.storage import minio_client
 
 # Configure logging: show pipeline/agent logs, suppress SQL noise
@@ -70,6 +72,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Security headers — outermost, always applied
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Rate limiting — must be added after CORS so CORS headers are present on 429 responses
+app.add_middleware(RateLimitMiddleware)
 
 app.include_router(v1_router)
 
